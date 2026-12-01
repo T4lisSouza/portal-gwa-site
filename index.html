@@ -10299,7 +10299,11 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
 
   function render(){ ensurePanel(); var head=document.getElementById('gwaVendasHead'), body=document.getElementById('gwaVendasBody'); if(!head||!body) return;
     if(!_view){ _view=isAdmin()?'dash':'lancar'; }
-    var deptSel='', semAcesso=false; if(isAdmin()){ var opts=[]; if(podeDept('comercial'))opts.push('comercial'); if(podeDept('negociacao'))opts.push('negociacao'); if(isMaster()||(podeDept('comercial')&&podeDept('negociacao')))opts.unshift('consolidado'); if(!isMaster()&&opts.length===0){ semAcesso=true; } else { if(opts.indexOf(_dept)<0)_dept=opts[0]||'comercial'; deptSel='<select onchange="__gwaVendasSetDept(this.value)" style="padding:8px 12px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff;font-weight:600;cursor:pointer">'+opts.map(function(d){return '<option value="'+d+'"'+(_dept===d?' selected':'')+'>'+(d==='consolidado'?'CONSOLIDADO':d.charAt(0).toUpperCase()+d.slice(1))+'</option>';}).join('')+'</select>'; } }
+    var deptSel='', semAcesso=false; if(isAdmin()){ var opts=[]; if(podeDept('comercial'))opts.push('comercial'); if(podeDept('negociacao'))opts.push('negociacao'); if(isMaster()||(podeDept('comercial')&&podeDept('negociacao')))opts.unshift('consolidado'); if(!isMaster()&&opts.length===0){ semAcesso=true; } else { if(opts.indexOf(_dept)<0)_dept=opts[0]||'comercial'; _deptOpts=opts.slice(); deptSel=(opts.length>1)?('<style>#gwaVendasDeptBox{flex:0 0 auto !important;width:230px !important;max-width:100% !important;box-sizing:border-box}#gwaVendasDeptBox select{width:100% !important;min-width:0 !important;height:auto !important;display:block !important}html[data-gwa-paineis="lateral"] #gwaVendasHead div:has(> #gwaVendasDeptBox){flex-wrap:wrap !important}html[data-gwa-paineis="lateral"] #gwaVendasDeptBox{flex:1 1 100% !important;width:100% !important;margin-top:4px !important}</style>'+
+      '<div id="gwaVendasDeptBox" title="Clique para trocar o departamento" style="background:rgba(224,120,32,.12);border:1px solid '+Co.orange+';border-radius:12px;padding:7px 9px;text-align:left">'+
+      '<div style="font-size:10.5px;color:'+Co.orangeL+';font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px"><i class="fas fa-building"></i> Departamento<span style="display:block;color:'+Co.mut+';font-weight:600;text-transform:none;letter-spacing:0;font-size:11px;margin-top:1px">clique abaixo para trocar</span></div>'+
+      '<select onchange="__gwaVendasSetDept(this.value)" style="padding:8px 10px;border-radius:9px;border:1px solid '+Co.orangeD+';background:'+Co.card2+';color:#fff;font-weight:800;font-size:13.5px;cursor:pointer">'+opts.map(function(d){return '<option value="'+d+'"'+(_dept===d?' selected':'')+'>'+(d==='consolidado'?'Consolidado (todos)':(d==='comercial'?'Comercial':'Negociação'))+'</option>';}).join('')+'</select></div>')
+      :('<div style="font-size:12px;color:'+Co.orangeL+';font-weight:800"><i class="fas fa-building"></i> '+(opts[0]==='negociacao'?'Negociação':'Comercial')+'</div>'); } }
     head.innerHTML='<div style="display:flex;align-items:center;gap:14px"><img src="'+GWA_LOGO+'" alt="GWA" style="height:42px;width:auto;max-width:120px;object-fit:contain" onerror="this.onerror=null;this.src=\'https://drive.google.com/thumbnail?id=1erF3Vfah-MgTbl2QNLph7oyfIqENLn9m&sz=w240\'"><div><div style="font-size:18px;font-weight:800;letter-spacing:.3px">Vendas GWA</div><div style="font-size:11px;color:'+Co.mut+';text-transform:uppercase;letter-spacing:1px">Gestão comercial</div></div>'+deptSel+'</div>'+
       '<div class="gwaTabs" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">'+tabsFor().map(function(t){var on=_view===t[0]; return '<button onclick="__gwaVendasView(&#39;'+t[0]+'&#39;)" style="padding:8px 14px;border-radius:10px;border:1px solid '+(on?'transparent':Co.line)+';background:'+(on?Co.gradO:Co.card2)+';color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:.2s"><i class="fas '+t[2]+'"></i> '+t[1]+'</button>';}).join('')+'<button onclick="if(window.gwaAbrirPremiacoes)gwaAbrirPremiacoes();" title="Premiações" style="padding:8px 14px;border-radius:10px;border:1px solid '+Co.orangeD+';background:'+Co.card2+';color:'+Co.orangeL+';font-size:13px;font-weight:600;cursor:pointer"><i class="fas fa-trophy"></i> Premiações</button><button onclick="__gwaVendasClose()" title="Fechar" style="width:38px;height:38px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:'+Co.sub+';cursor:pointer"><i class="fas fa-times"></i></button></div>';
     if(semAcesso){ body.innerHTML='<div style="max-width:540px;margin:50px auto;text-align:center;background:'+Co.card+';border:1px solid '+Co.line+';border-radius:18px;padding:34px;color:'+Co.sub+';box-shadow:0 4px 20px rgba(0,0,0,.35)"><i class="fas fa-lock" style="font-size:36px;color:'+Co.orange+'"></i><h3 style="color:#fff;margin:16px 0 8px">Acesso não liberado</h3><p style="line-height:1.5">Seu usuário ainda não tem permissão para ver nenhum painel de vendas.<br>Peça ao administrador <b style="color:#fff">Master</b> para liberar seu acesso em <b style="color:'+Co.orange+'">Ajustes → Acessos de supervisão</b>.</p></div>'; return; }
@@ -10745,7 +10749,19 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   var QBANDS=[{q:1,share:40},{q:2,share:30},{q:3,share:20},{q:4,share:10}];
   function qColor(q){ return q===1?Co.green:(q===2?Co.orangeL:(q===3?Co.orangeD:Co.red)); }
   function qBadge(q){ return '<span style="display:inline-block;background:'+qColor(q)+';color:#111;font-weight:800;font-size:11px;border-radius:8px;padding:3px 9px">Q'+q+'</span>'; }
-  function quartilInfo(deptList){ var arr=aplicaFiltroMes(deptList);
+  var _rk={p:'mes',de:'',ate:''}, _deptOpts=[];
+  function rkIntervalo(){ var h=new Date(), a, b;
+    if(_rk.p==='mesant'){ a=new Date(h.getFullYear(),h.getMonth()-1,1); b=new Date(h.getFullYear(),h.getMonth(),0); }
+    else if(_rk.p==='7d'){ a=new Date(h.getFullYear(),h.getMonth(),h.getDate()-6); b=h; }
+    else if(_rk.p==='custom'){ var pa=String(_rk.de||'').split('-'), pb=String(_rk.ate||'').split('-'); a=pa.length===3?new Date(+pa[0],+pa[1]-1,+pa[2]):new Date(h.getFullYear(),h.getMonth(),1); b=pb.length===3?new Date(+pb[0],+pb[1]-1,+pb[2]):h; if(b<a){ var t=a; a=b; b=t; } }
+    else { a=new Date(h.getFullYear(),h.getMonth(),1); b=new Date(h.getFullYear(),h.getMonth()+1,0); }
+    return [new Date(a.getFullYear(),a.getMonth(),a.getDate(),0,0,0), new Date(b.getFullYear(),b.getMonth(),b.getDate(),23,59,59)]; }
+  function rkVendas(deptList){ var I=rkIntervalo(); return (_vendas||[]).filter(function(v){ if(deptList.indexOf(v.dept||'comercial')<0) return false; var dt=vDate(v); return dt>=I[0]&&dt<=I[1]; }); }
+  function rkLabel(){ var I=rkIntervalo(), f=function(d){ return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear(); };
+    return ({mes:'Mês atual',mesant:'Mês anterior','7d':'Últimos 7 dias',custom:'Personalizado'})[_rk.p]+' · '+f(I[0])+' a '+f(I[1]); }
+  window.__gwaRkPer=function(p){ _rk.p=p; if(p==='custom'&&!_rk.de){ var h=new Date(); _rk.de=h.getFullYear()+'-'+('0'+(h.getMonth()+1)).slice(-2)+'-01'; _rk.ate=h.getFullYear()+'-'+('0'+(h.getMonth()+1)).slice(-2)+'-'+('0'+h.getDate()).slice(-2); } render(); };
+  window.__gwaRkData=function(k,v){ _rk[k]=v; if(_rk.de&&_rk.ate) render(); };
+  function quartilInfo(deptList,arrOpt){ var arr=arrOpt||aplicaFiltroMes(deptList);
     var by={}; arr.forEach(function(v){ var k=loginU({login:v.consultor}); if(!by[k])by[k]={login:k,nome:v.consultorNome||v.consultor,dept:(v.dept||'comercial'),n:0,bru:0,liq:0}; by[k].n++; by[k].bru+=Number(v.valorPago)||0; by[k].liq+=Number(v.liquido)||0; });
     var rows=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return b.liq-a.liq;});
     var total=rows.reduce(function(s,r){return s+r.liq;},0); var cum=0;
@@ -10755,18 +10771,24 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function qMin(byQ,q){ var a=byQ[q]||[]; if(!a.length) return null; return Math.min.apply(null,a.map(function(r){return r.liq;})); }
   function qMax(byQ,q){ var a=byQ[q]||[]; if(!a.length) return null; return Math.max.apply(null,a.map(function(r){return r.liq;})); }
 
-  function viewRanking(dept){ var deptList=dept?[dept]:['comercial','negociacao']; var info=quartilInfo(deptList); var rows=info.rows; var max=rows.length?rows[0].liq:0; var duRk=diasUteisMes();
+  function viewRanking(dept){ var deptList=dept?[dept]:['comercial','negociacao']; var info=quartilInfo(deptList,rkVendas(deptList)); var rows=info.rows; var max=rows.length?rows[0].liq:0; var _rkMes=(_rk.p==='mes'||_rk.p==='mesant'); var duRk=(_rk.p==='mesant')?(function(){ var h=new Date(), r=new Date(h.getFullYear(),h.getMonth()-1,15), d=diasUteisMes(r); return {total:d.total,trabalhados:d.total}; })():diasUteisMes();
     var legenda='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:12px">'+QBANDS.map(function(b){return '<span style="display:inline-flex;align-items:center;gap:6px;background:'+Co.card+';border:1px solid '+Co.line+';border-radius:10px;padding:6px 10px">'+qBadge(b.q)+' <span style="color:'+Co.sub+'">'+b.share+'% do faturamento</span></span>';}).join('')+'</div>';
-    var totalPrem=0; rows.forEach(function(r){ var _p=premiacaoDe(r.liq,r.dept,r.bru); r.premiacao=_p.valor; r.premPct=_p.pct; totalPrem+=r.premiacao; });
+    var totalPrem=0; rows.forEach(function(r){ var _p=_rkMes?premiacaoDe(r.liq,r.dept,r.bru):{valor:0,pct:0}; r.premiacao=_p.valor; r.premPct=_p.pct; totalPrem+=r.premiacao; });
     var lastQ=0; var body='';
     if(!rows.length){ body='<tr><td colspan="9" style="padding:26px;text-align:center;color:'+Co.mut+'">Sem vendas no período.</td></tr>'; }
     rows.forEach(function(r,i){ if(r.quartil!==lastQ){ lastQ=r.quartil; var b=QBANDS[r.quartil-1]; body+='<tr><td colspan="9" style="padding:9px 10px;background:'+Co.bgA+';border-top:2px solid '+qColor(r.quartil)+';color:'+qColor(r.quartil)+';font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.8px">Quartil Q'+r.quartil+' — '+b.share+'% do faturamento</td></tr>'; }
       var medal=i===0?'#f0943a':(i===1?'#bdbdbd':(i===2?'#cd7f32':Co.mut)); var barw=max?Math.max(4,r.liq/max*100):0; var projR=duRk.trabalhados?(r.liq/duRk.trabalhados*duRk.total):r.liq;
-      body+='<tr style="border-bottom:1px solid '+Co.line+'"><td style="padding:12px 10px;font-weight:800;color:'+medal+';font-size:15px">'+(i+1)+'º</td><td style="padding:12px 10px"><div style="color:#fff;font-weight:600">'+esc(r.nome)+'</div><div style="height:6px;border-radius:4px;background:'+Co.card2+';margin-top:6px;overflow:hidden"><div style="height:100%;width:'+barw+'%;background:'+Co.gradO+'"></div></div></td><td style="padding:12px 10px">'+qBadge(r.quartil)+'</td><td style="padding:12px 10px">'+r.n+'</td><td style="padding:12px 10px">'+money(r.bru)+'</td><td style="padding:12px 10px;color:'+Co.green+';font-weight:700">'+money(r.liq)+'</td><td style="padding:12px 10px;color:'+Co.orangeL+'">'+money(projR)+'</td><td style="padding:12px 10px">'+pct(r.part)+'</td><td style="padding:12px 10px;color:'+(r.premiacao>0?Co.orangeL:Co.mut)+';font-weight:700">'+(r.premiacao>0?money(r.premiacao):'—')+'</td></tr>'; });
+      body+='<tr style="border-bottom:1px solid '+Co.line+'"><td style="padding:12px 10px;font-weight:800;color:'+medal+';font-size:15px">'+(i+1)+'º</td><td style="padding:12px 10px"><div style="color:#fff;font-weight:600">'+esc(r.nome)+'</div><div style="height:6px;border-radius:4px;background:'+Co.card2+';margin-top:6px;overflow:hidden"><div style="height:100%;width:'+barw+'%;background:'+Co.gradO+'"></div></div></td><td style="padding:12px 10px">'+qBadge(r.quartil)+'</td><td style="padding:12px 10px">'+r.n+'</td><td style="padding:12px 10px">'+money(r.bru)+'</td><td style="padding:12px 10px;color:'+Co.green+';font-weight:700">'+money(r.liq)+'</td><td style="padding:12px 10px;color:'+Co.orangeL+'">'+(_rk.p==='mes'?money(projR):(_rk.p==='mesant'?money(r.liq):'—'))+'</td><td style="padding:12px 10px">'+pct(r.part)+'</td><td style="padding:12px 10px;color:'+(r.premiacao>0?Co.orangeL:Co.mut)+';font-weight:700">'+(r.premiacao>0?money(r.premiacao):'—')+'</td></tr>'; });
     var head=['#','Consultor','Quartil','Contr.','Bruto','Líquido','Projeção mês','% Part.','Premiação'].map(function(h){return '<th style="padding:11px 10px;font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.5px">'+h+'</th>';}).join('');
-    var totalBox='<div style="background:linear-gradient(135deg,#1c1c1c,#0d0d0d);border:1px solid '+Co.orangeD+';border-radius:16px;padding:16px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 4px 18px rgba(0,0,0,.32)"><div><div style="font-size:12px;color:'+Co.mut+';text-transform:uppercase;letter-spacing:.8px"><i class="fas fa-gift" style="color:'+Co.orange+'"></i> Total de premiação prevista para pagar</div><div style="font-size:11px;color:'+Co.mut+';margin-top:2px">Mês atual · '+(dept?dept:'consolidado')+'</div></div><div style="font-size:26px;font-weight:900;color:'+Co.orangeL+'">'+money(totalPrem)+'</div></div>';
-    var titulo='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;color:'+Co.mut+';font-size:12px;text-transform:uppercase;letter-spacing:.8px"><i class="fas fa-calendar-days" style="color:'+Co.orange+'"></i> Ranking do mês atual</div>';
-    return titulo+totalBox+legenda+'<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:16px;overflow:hidden;box-shadow:0 3px 14px rgba(0,0,0,.28)"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;color:'+Co.sub+';font-size:13px"><thead><tr style="text-align:left;color:'+Co.mut+';background:'+Co.bgA+';border-bottom:2px solid '+Co.orangeD+'">'+head+'</tr></thead><tbody>'+body+'</tbody></table></div></div>'; }
+    var totalBox='<div style="background:linear-gradient(135deg,#1c1c1c,#0d0d0d);border:1px solid '+Co.orangeD+';border-radius:16px;padding:16px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 4px 18px rgba(0,0,0,.32)"><div><div style="font-size:12px;color:'+Co.mut+';text-transform:uppercase;letter-spacing:.8px"><i class="fas fa-gift" style="color:'+Co.orange+'"></i> '+(_rk.p==='mesant'?'Total de premiação do mês anterior':'Total de premiação prevista para pagar')+'</div><div style="font-size:11px;color:'+Co.mut+';margin-top:2px">'+(_rk.p==='mesant'?'Mês anterior':'Mês atual')+' · '+(dept?dept:'consolidado')+'</div></div><div style="font-size:26px;font-weight:900;color:'+Co.orangeL+'">'+money(totalPrem)+'</div></div>';
+    var _bt=function(on,txt,js){ return '<button onclick="'+js+'" style="padding:8px 14px;border-radius:10px;border:1px solid '+(on?'transparent':Co.line)+';background:'+(on?Co.gradO:Co.card2)+';color:#fff;font-size:13px;font-weight:700;cursor:pointer">'+txt+'</button>'; };
+    var perBar='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+[['mes','Mês atual'],['mesant','Mês anterior'],['7d','Últimos 7 dias'],['custom','Personalizado']].map(function(o){ return _bt(_rk.p===o[0],o[1],'__gwaRkPer(&#39;'+o[0]+'&#39;)'); }).join('')+
+      (_rk.p==='custom'?('<span style="display:inline-flex;gap:6px;align-items:center;color:'+Co.sub+';font-size:13px"><input type="date" value="'+esc(_rk.de)+'" onchange="__gwaRkData(&#39;de&#39;,this.value)" style="padding:7px 9px;border-radius:9px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff;color-scheme:dark"> até <input type="date" value="'+esc(_rk.ate)+'" onchange="__gwaRkData(&#39;ate&#39;,this.value)" style="padding:7px 9px;border-radius:9px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff;color-scheme:dark"></span>'):'')+'</div>';
+    var depBar=(_deptOpts.length>1)?('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;color:'+Co.mut+';text-transform:uppercase;letter-spacing:.8px;font-weight:700"><i class="fas fa-building" style="color:'+Co.orange+'"></i> Departamento:</span>'+_deptOpts.map(function(d){ return _bt(_dept===d,(d==='consolidado'?'Consolidado (todos)':(d==='comercial'?'Comercial':'Negociação')),'__gwaVendasSetDept(&#39;'+d+'&#39;)'); }).join('')+'</div>'):'';
+    var titulo='<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:16px;padding:14px 16px;margin-bottom:14px;display:flex;flex-direction:column;gap:12px">'+
+      '<div style="display:flex;align-items:center;gap:8px;color:#fff;font-size:13px;text-transform:uppercase;letter-spacing:.8px;font-weight:800"><i class="fas fa-calendar-days" style="color:'+Co.orange+'"></i> Ranking · <span style="color:'+Co.orangeL+'">'+esc(rkLabel())+'</span></div>'+perBar+depBar+
+      (_rkMes?'':'<div style="font-size:12px;color:'+Co.mut+'">Neste período a premiação e a projeção não se aplicam (são mensais). O ranking mostra o faturamento do período.</div>')+'</div>';
+    return titulo+(_rkMes?totalBox:'')+legenda+'<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:16px;overflow:hidden;box-shadow:0 3px 14px rgba(0,0,0,.28)"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;color:'+Co.sub+';font-size:13px"><thead><tr style="text-align:left;color:'+Co.mut+';background:'+Co.bgA+';border-bottom:2px solid '+Co.orangeD+'">'+head+'</tr></thead><tbody>'+body+'</tbody></table></div></div>'; }
 
   /* ---- VENDEU HOJE ---- */
   function viewHoje(dept){ var deptList=dept?[dept]:['comercial','negociacao']; var arr=filterHoje(deptList);
@@ -24063,6 +24085,289 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var ok=function(){ salvar(); msg('Texto copiado! Cole na conversa do cliente no WhatsApp.'); };
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,function(){ prompt('Copie o texto:',t); });
     else { prompt('Copie o texto:',t); ok(); } };
+})();
+
+</script>
+<script>
+/* ===== ACADEMIA GWA :: TREINAMENTO EM MODULOS (01/12/2026) =====
+   Aba "Treinamento" na Academia. O consultor ve os modulos (cards com capa e progresso), entra no modulo e estuda
+   as aulas por unidade: video, audio, texto, PDF ou link (videos/audios/PDF pelo Google Drive, como no resto da
+   intranet; YouTube tambem funciona). Ele marca cada aula como concluida e o progresso fica salvo.
+   O administrador cria e edita os modulos em "Gerenciar treinamento" e acompanha o progresso da equipe.
+   Colecoes: /api/acad_modulos (modulos) e /api/acad_modprog (progresso: id = modulo__LOGIN). */
+(function(){
+  if(window.__gwaTreinMod) return; window.__gwaTreinMod=true;
+  var MODS=null, PROG=null, carregando=null;
+  var V={tela:'lista', mod:null, aula:null, filtro:'todos', busca:'', cat:'', abertas:{}, edit:null, verComo:false};
+  var TIPOS={video:['Vídeo','fa-circle-play','#e5533c'],audio:['Áudio','fa-headphones','#8b5cf6'],texto:['Leitura','fa-book-open','#3b82f6'],pdf:['PDF','fa-file-pdf','#ef4444'],link:['Link','fa-link','#10b981']};
+  var SETORES=[['comercial','Comercial'],['negociacao','Negociação'],['documentacao','Documentação'],['rh','RH'],['ti','T.I'],['financeiro','Financeiro']];
+  var C={bg:'#0f0f10',card:'#1a1a1c',card2:'#232326',line:'rgba(255,255,255,.08)',txt:'#e7e7ea',sub:'#b9bcc2',mut:'#8a8d93',or:'#ff8000',orD:'#c4661a',orL:'#ffa040',gr:'linear-gradient(135deg,#ffa040,#e06a10)',ok:'#22c55e'};
+
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function base(){ return (typeof API_URL!=='undefined')?API_URL:''; }
+  function H(){ return {'Content-Type':'application/json','X-MC-Token':(typeof API_TOKEN!=='undefined'?API_TOKEN:'')}; }
+  function eu(){ try{ return (typeof acadCurrentUser==='function')?acadCurrentUser():(window.currentUser||{}); }catch(e){ return {}; } }
+  function login(){ var u=eu(); return String(u.login||u.user||'').toUpperCase(); }
+  function nome(){ var u=eu(); return String(u.nome||u.name||u.login||''); }
+  function primeiroNome(){ var n=nome().trim().split(/\s+/)[0]||''; return n?(n.charAt(0).toUpperCase()+n.slice(1).toLowerCase()):''; }
+  function ehAdm(){ try{ return (typeof acadIsAdmin==='function')?acadIsAdmin():false; }catch(e){ return false; } }
+  function deptsU(){ try{ return (typeof normalizeDepts==='function')?normalizeDepts(eu()):['todos']; }catch(e){ return ['todos']; } }
+  function uid(p){ return (p||'x')+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+  function driveId(u){ u=String(u||''); var m=u.match(/\/d\/([a-zA-Z0-9_-]{10,})/)||u.match(/[?&]id=([a-zA-Z0-9_-]{10,})/); return m?m[1]:''; }
+  function ytId(u){ u=String(u||''); var m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{6,})/); return m?m[1]:''; }
+  function capaUrl(u){ var id=driveId(u); return id?('https://drive.google.com/thumbnail?id='+id+'&sz=w1000'):String(u||''); }
+  function saudacao(){ var h=new Date().getHours(); return h<12?'Bom dia':(h<18?'Boa tarde':'Boa noite'); }
+  function aulasDe(m){ var a=[]; (m.unidades||[]).forEach(function(u){ (u.aulas||[]).forEach(function(x){ a.push(x); }); }); return a; }
+  function durTotal(m){ return aulasDe(m).reduce(function(s,a){ return s+(Number(a.duracao)||0); },0); }
+  function fmtDur(min){ min=Math.round(min||0); if(!min) return ''; if(min<60) return min+' min'; var h=Math.floor(min/60), r=min%60; return h+'h'+(r?(' '+r+'min'):''); }
+  function progDe(m,lg){ lg=lg||login(); var p=(PROG||[]).filter(function(x){ return x.id===m.id+'__'+lg; })[0]; return p||{id:m.id+'__'+lg,modId:m.id,login:lg,feitos:{}}; }
+  function pctDe(m,lg){ var a=aulasDe(m); if(!a.length) return 0; var f=progDe(m,lg).feitos||{}; var n=a.filter(function(x){ return f[x.id]; }).length; return Math.round(n/a.length*100); }
+  function visivel(m){ if(ehAdm()&&!V.verComo) return true; if(m.publicado===false) return false; if(!m.setores||!m.setores.length) return true; var d=deptsU(); if(d.indexOf('todos')>=0) return true; return m.setores.some(function(s){ return d.indexOf(s)>=0; }); }
+  function modsVis(){ return (MODS||[]).filter(visivel).sort(function(a,b){ return (Number(a.ordem)||0)-(Number(b.ordem)||0) || String(a.titulo).localeCompare(String(b.titulo)); }); }
+  function getJ(c){ return fetch(base()+'/api/'+c,{headers:H()}).then(function(r){ return r.ok?r.json():{data:[]}; }).then(function(j){ return (j&&j.data)||[]; }).catch(function(){ return []; }); }
+  function put(c,o){ return fetch(base()+'/api/'+c+'/'+encodeURIComponent(o.id),{method:'PUT',headers:H(),body:JSON.stringify(o)}).then(function(r){ return r.ok; }).catch(function(){ return false; }); }
+  function del(c,id){ return fetch(base()+'/api/'+c+'/'+encodeURIComponent(id),{method:'DELETE',headers:H()}).then(function(r){ return r.ok; }).catch(function(){ return false; }); }
+  function carregar(forca){ if(carregando&&!forca) return carregando; carregando=Promise.all([getJ('acad_modulos'),getJ('acad_modprog')]).then(function(r){ MODS=r[0].filter(function(m){ return m&&m.id&&m.removido!==true; }); PROG=r[1]; }); return carregando; }
+
+  /* ---------- estilos ---------- */
+  function css(){ if(document.getElementById('gwaTreinCss')) return; var s=document.createElement('style'); s.id='gwaTreinCss'; s.textContent=
+    '.tr-wrap{color:'+C.txt+';font-family:inherit}'+
+    '.tr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}'+
+    '.tr-card{background:'+C.card+';border:1px solid '+C.line+';border-radius:18px;overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;display:flex;flex-direction:column}'+
+    '.tr-card:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,.45);border-color:rgba(255,128,0,.45)}'+
+    '.tr-card .tr-cover{height:158px;background-size:cover;background-position:center;position:relative}'+
+    '.tr-card .tr-cover:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.65))}'+
+    '.tr-chip{display:inline-flex;align-items:center;gap:6px;border-radius:30px;padding:4px 10px;font-size:11.5px;font-weight:800;letter-spacing:.3px}'+
+    '.tr-bar{height:7px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}.tr-bar>div{height:100%;border-radius:6px;background:'+C.gr+'}'+
+    '.tr-bar.ok>div{background:linear-gradient(90deg,#34d399,#16a34a)}'+
+    '.tr-btn{border:none;border-radius:11px;padding:10px 16px;font-weight:800;cursor:pointer;font-size:13.5px;display:inline-flex;align-items:center;gap:8px;transition:.15s}'+
+    '.tr-btn.pri{background:'+C.gr+';color:#fff;box-shadow:0 6px 18px rgba(255,128,0,.28)}.tr-btn.pri:hover{filter:brightness(1.08)}'+
+    '.tr-btn.sec{background:'+C.card2+';color:'+C.txt+';border:1px solid '+C.line+'}.tr-btn.sec:hover{border-color:rgba(255,128,0,.5)}'+
+    '.tr-btn.ok{background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.45)}'+
+    '.tr-pill{padding:8px 15px;border-radius:30px;border:1px solid '+C.line+';background:'+C.card2+';color:'+C.sub+';font-weight:700;font-size:13px;cursor:pointer}'+
+    '.tr-pill.on{background:'+C.gr+';color:#fff;border-color:transparent}'+
+    '.tr-in{font-family:inherit;width:100%;box-sizing:border-box;padding:11px 13px;border-radius:11px;border:1px solid '+C.line+';background:'+C.card2+';color:#fff;font-size:14px;outline:none}.tr-in:focus{border-color:'+C.or+'}'+
+    '.tr-aula{display:flex;align-items:center;gap:14px;padding:13px 16px;border-top:1px solid '+C.line+';cursor:pointer;transition:background .15s}'+
+    '.tr-aula:hover{background:rgba(255,255,255,.035)}.tr-aula.on{background:rgba(255,128,0,.10);box-shadow:inset 3px 0 0 '+C.or+'}'+
+    '.tr-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 40px}'+
+    '.tr-texto{font-size:15.5px;line-height:1.75;color:#e5e7eb}.tr-texto h2{font-size:21px;color:#fff;margin:22px 0 8px}.tr-texto h3{font-size:17px;color:'+C.orL+';margin:18px 0 6px}.tr-texto ul{padding-left:22px;list-style:disc;margin:6px 0 12px}.tr-texto li{margin:4px 0;list-style:disc}.tr-texto b{color:#fff}.tr-texto blockquote{margin:14px 0;padding:12px 16px;border-left:4px solid '+C.or+';background:rgba(255,128,0,.08);border-radius:8px}'+
+    '.tr-lbl{font-size:11px;color:'+C.mut+';text-transform:uppercase;letter-spacing:.7px;font-weight:700;margin:0 0 5px}'+
+    '@keyframes trPop{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(105vh) rotate(720deg);opacity:0}}'+
+    '@media(max-width:900px){.tr-split{flex-direction:column;grid-template-columns:1fr !important}.tr-side{width:100% !important;max-height:none !important}}';
+    document.head.appendChild(s); }
+
+  /* ---------- conteudo (texto simples com formatacao) ---------- */
+  function textoHTML(t){ var linhas=String(t||'').split(/\r?\n/), out=[], lista=false;
+    function inl(s){ return esc(s).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*]+)\*/g,'<i>$1</i>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:'+C.orL+'">$1</a>'); }
+    linhas.forEach(function(l){ var s=l.trim();
+      if(/^[-•*]\s+/.test(s)){ if(!lista){ out.push('<ul>'); lista=true; } out.push('<li>'+inl(s.replace(/^[-•*]\s+/,''))+'</li>'); return; }
+      if(lista){ out.push('</ul>'); lista=false; }
+      if(!s){ out.push('<div style="height:8px"></div>'); return; }
+      if(/^##\s+/.test(s)){ out.push('<h3>'+inl(s.replace(/^##\s+/,''))+'</h3>'); return; }
+      if(/^#\s+/.test(s)){ out.push('<h2>'+inl(s.replace(/^#\s+/,''))+'</h2>'); return; }
+      if(/^>\s*/.test(s)){ out.push('<blockquote>'+inl(s.replace(/^>\s*/,''))+'</blockquote>'); return; }
+      out.push('<p style="margin:0 0 10px">'+inl(s)+'</p>'); });
+    if(lista) out.push('</ul>'); return out.join(''); }
+  function midiaHTML(a){ var id=driveId(a.link), yt=ytId(a.link), t=a.tipo;
+    var frame=function(src,h){ return '<div style="position:relative;width:100%;'+(h?('height:'+h+'px'):'aspect-ratio:16/9')+';background:#000;border-radius:16px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.5)"><iframe src="'+esc(src)+'" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>'; };
+    if(t==='video'){ if(yt) return frame('https://www.youtube.com/embed/'+yt+'?rel=0'); if(id) return frame('https://drive.google.com/file/d/'+id+'/preview'); if(/\.(mp4|webm)(\?|$)/i.test(a.link||'')) return '<video src="'+esc(a.link)+'" controls style="width:100%;border-radius:16px;background:#000"></video>'; }
+    if(t==='audio'){ var capa='<div style="display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#2a1a4a,#1a1a1c);border:1px solid rgba(139,92,246,.35);border-radius:16px;padding:18px 20px;margin-bottom:12px"><div style="width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff;box-shadow:0 8px 22px rgba(124,58,237,.45)"><i class="fas fa-headphones"></i></div><div><div style="font-weight:800;color:#fff;font-size:16px">'+esc(a.titulo)+'</div><div style="color:'+C.sub+';font-size:13px;margin-top:3px">Coloque o fone e aperte o play'+(a.duracao?(' · '+fmtDur(a.duracao)):'')+'</div></div></div>';
+      if(id) return capa+frame('https://drive.google.com/file/d/'+id+'/preview',130); if(/\.(mp3|m4a|wav|ogg)(\?|$)/i.test(a.link||'')) return capa+'<audio src="'+esc(a.link)+'" controls style="width:100%"></audio>'; }
+    if(t==='pdf'){ if(id) return frame('https://drive.google.com/file/d/'+id+'/preview',620); }
+    if(t==='link'||a.link){ return '<a href="'+esc(a.link)+'" target="_blank" rel="noopener" class="tr-btn pri" style="text-decoration:none"><i class="fas fa-arrow-up-right-from-square"></i> Abrir conteúdo</a>'; }
+    return ''; }
+
+  /* ---------- tela: lista de modulos ---------- */
+  function cardModulo(m){ var p=pctDe(m), a=aulasDe(m), d=durTotal(m), cap=m.capa?capaUrl(m.capa):'';
+    var fundo=cap?('background-image:url(&quot;'+esc(cap)+'&quot;)'):('background:'+['linear-gradient(135deg,#ff8000,#7a2e00)','linear-gradient(135deg,#1f2937,#ff8000)','linear-gradient(135deg,#7c3aed,#1a1a1c)','linear-gradient(135deg,#0ea5e9,#1a1a1c)'][(String(m.id).charCodeAt(3)||0)%4]);
+    var st=p>=100?'<span class="tr-chip" style="background:rgba(34,197,94,.9);color:#fff"><i class="fas fa-check"></i> Concluído</span>':(p>0?'<span class="tr-chip" style="background:rgba(255,128,0,.92);color:#fff"><i class="fas fa-play"></i> Em andamento</span>':'<span class="tr-chip" style="background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.25)"><i class="fas fa-sparkles"></i> Novo</span>');
+    return '<div class="tr-card" onclick="__gwaTrAbrir(&#39;'+esc(m.id)+'&#39;)">'+
+      '<div class="tr-cover" style="'+fundo+'">'+(cap?'':'<i class="fas fa-graduation-cap" style="position:absolute;right:18px;bottom:14px;font-size:54px;color:rgba(255,255,255,.18);z-index:1"></i>')+
+        '<div style="position:absolute;left:12px;top:12px;z-index:1">'+st+'</div>'+
+        (m.publicado===false?'<div style="position:absolute;right:12px;top:12px;z-index:1"><span class="tr-chip" style="background:#111;color:#fbbf24;border:1px solid #fbbf24">Rascunho</span></div>':'')+
+        (m.categoria?('<div style="position:absolute;left:12px;bottom:10px;z-index:1"><span class="tr-chip" style="background:rgba(255,255,255,.92);color:#111"><i class="fas fa-tag"></i> '+esc(m.categoria)+'</span></div>'):'')+'</div>'+
+      '<div style="padding:16px 18px 18px;display:flex;flex-direction:column;gap:9px;flex:1">'+
+        '<div style="font-weight:900;color:#fff;font-size:16.5px;line-height:1.3">'+esc(m.titulo||'Sem título')+'</div>'+
+        (m.descricao?('<div style="color:'+C.sub+';font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(m.descricao)+'</div>'):'')+
+        '<div style="display:flex;gap:14px;color:'+C.mut+';font-size:12.5px;margin-top:auto;padding-top:4px"><span><i class="fas fa-layer-group"></i> '+a.length+' aula'+(a.length===1?'':'s')+'</span>'+(d?('<span><i class="far fa-clock"></i> '+fmtDur(d)+'</span>'):'')+'</div>'+
+        '<div><div class="tr-bar'+(p>=100?' ok':'')+'"><div style="width:'+p+'%"></div></div><div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px;color:'+(p>=100?'#4ade80':C.sub)+';font-weight:700"><span>'+p+'% concluído</span><span style="color:'+C.orL+'">'+(p>=100?'Revisar':(p>0?'Continuar':'Começar'))+' <i class="fas fa-arrow-right"></i></span></div></div>'+
+      '</div></div>'; }
+  function telaLista(){ var todos=modsVis();
+    var cats=[]; todos.forEach(function(m){ if(m.categoria&&cats.indexOf(m.categoria)<0) cats.push(m.categoria); }); cats.sort();
+    var q=String(V.busca||'').toLowerCase();
+    var lista=todos.filter(function(m){ var p=pctDe(m);
+      if(V.filtro==='andamento'&&!(p>0&&p<100)) return false; if(V.filtro==='concluidos'&&p<100) return false; if(V.filtro==='novos'&&p>0) return false;
+      if(V.cat&&m.categoria!==V.cat) return false;
+      if(q&&String((m.titulo||'')+' '+(m.descricao||'')+' '+(m.categoria||'')).toLowerCase().indexOf(q)<0) return false; return true; });
+    var tot=todos.length, conc=todos.filter(function(m){ return pctDe(m)>=100; }).length, and=todos.filter(function(m){ var p=pctDe(m); return p>0&&p<100; }).length;
+    var aulasT=0, aulasF=0; todos.forEach(function(m){ var a=aulasDe(m), f=progDe(m).feitos||{}; aulasT+=a.length; aulasF+=a.filter(function(x){ return f[x.id]; }).length; });
+    var geral=aulasT?Math.round(aulasF/aulasT*100):0;
+    var cont=todos.filter(function(m){ var p=pctDe(m); return p>0&&p<100; }).sort(function(a,b){ return (progDe(b).atualizadoEm||0)-(progDe(a).atualizadoEm||0); })[0];
+    function kpi(v,l,ic,cor){ return '<div style="flex:1 1 150px;background:rgba(255,255,255,.04);border:1px solid '+C.line+';border-radius:16px;padding:14px 16px"><div style="font-size:26px;font-weight:900;color:'+(cor||'#fff')+'">'+v+'</div><div style="font-size:11.5px;color:'+C.mut+';text-transform:uppercase;letter-spacing:.7px;font-weight:700;margin-top:2px"><i class="fas '+ic+'" style="color:'+C.or+'"></i> '+l+'</div></div>'; }
+    var hero='<div style="position:relative;overflow:hidden;border-radius:22px;border:1px solid rgba(255,128,0,.35);background:radial-gradient(circle at 92% 10%,rgba(255,128,0,.35),transparent 45%),linear-gradient(135deg,#1c1c1f,#111113);padding:26px 28px;margin-bottom:18px">'+
+      '<div style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center">'+
+        '<div style="min-width:260px"><div style="font-size:24px;font-weight:900;color:#fff">'+saudacao()+(primeiroNome()?(', '+esc(primeiroNome())):'')+'! <span style="font-size:22px">👋</span></div><div style="color:'+C.sub+';margin-top:6px;font-size:15px">Que bom te ver por aqui. O que vamos estudar hoje?</div>'+
+          (cont?('<button class="tr-btn pri" style="margin-top:16px" onclick="__gwaTrAbrir(&#39;'+esc(cont.id)+'&#39;)"><i class="fas fa-play"></i> Continuar: '+esc(cont.titulo)+'</button>'):'')+'</div>'+
+        '<div style="display:flex;gap:12px;flex-wrap:wrap;flex:1 1 420px;max-width:640px">'+kpi(tot,'Módulos','fa-layer-group')+kpi(and,'Em andamento','fa-play',C.orL)+kpi(conc,'Concluídos','fa-check','#4ade80')+kpi(geral+'%','Progresso geral','fa-chart-line')+'</div></div></div>';
+    var adm=ehAdm()?('<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px">'+(V.verComo?'<span class="tr-chip" style="background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.4);padding:8px 12px">Vendo como consultor</span>':'')+
+      '<button class="tr-btn sec" onclick="__gwaTrVerComo()"><i class="fas fa-eye"></i> '+(V.verComo?'Ver tudo (admin)':'Ver como consultor')+'</button><button class="tr-btn pri" onclick="__gwaTrAdm()"><i class="fas fa-pen-to-square"></i> Gerenciar treinamento</button></div>'):'';
+    var filtros='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px">'+
+      [['todos','Todos'],['andamento','Em andamento'],['novos','Não iniciados'],['concluidos','Concluídos']].map(function(f){ return '<button class="tr-pill'+(V.filtro===f[0]?' on':'')+'" onclick="__gwaTrF(&#39;filtro&#39;,&#39;'+f[0]+'&#39;)">'+f[1]+'</button>'; }).join('')+
+      '<div style="flex:1 1 220px;position:relative;min-width:200px"><i class="fas fa-search" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:'+C.mut+'"></i><input class="tr-in" id="trBusca" style="padding-left:38px" placeholder="Buscar módulo..." value="'+esc(V.busca)+'" oninput="__gwaTrBusca(this.value)"></div>'+
+      (cats.length?('<select class="tr-in" style="width:auto;min-width:170px" onchange="__gwaTrF(&#39;cat&#39;,this.value)"><option value="">Todas as categorias</option>'+cats.map(function(c){ return '<option'+(V.cat===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('')+'</select>'):'')+'</div>';
+    var grid=lista.length?('<div class="tr-grid">'+lista.map(cardModulo).join('')+'</div>'):
+      ('<div style="text-align:center;padding:50px 20px;background:'+C.card+';border:1px dashed '+C.line+';border-radius:18px;color:'+C.mut+'"><i class="fas fa-graduation-cap" style="font-size:40px;color:'+C.or+';margin-bottom:12px;display:block"></i>'+(tot?'Nenhum módulo com esse filtro.':'Ainda não há módulos de treinamento disponíveis para você.')+'</div>');
+    return adm+hero+filtros+grid; }
+
+  /* ---------- tela: dentro do modulo ---------- */
+  function achaAula(m,id){ var r=null; (m.unidades||[]).forEach(function(u,ui){ (u.aulas||[]).forEach(function(a,ai){ if(a.id===id) r={a:a,u:u,ui:ui,ai:ai}; }); }); return r; }
+  function telaModulo(){ var m=(MODS||[]).filter(function(x){ return x.id===V.mod; })[0]; if(!m){ V.tela='lista'; return telaLista(); }
+    var p=pctDe(m), f=progDe(m).feitos||{}, todas=aulasDe(m), cap=m.capa?capaUrl(m.capa):'';
+    if(!V.aula){ var prox=todas.filter(function(a){ return !f[a.id]; })[0]||todas[0]; V.aula=prox?prox.id:null; }
+    var cur=V.aula?achaAula(m,V.aula):null;
+    var topo='<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap"><button class="tr-btn sec" onclick="__gwaTrVoltar()"><i class="fas fa-arrow-left"></i> Módulos</button><div style="font-size:13px;color:'+C.mut+'">Treinamento <i class="fas fa-chevron-right" style="font-size:10px;margin:0 6px"></i> <b style="color:#fff">'+esc(m.titulo)+'</b></div>'+(ehAdm()?'<button class="tr-btn sec" style="margin-left:auto" onclick="__gwaTrEditar(&#39;'+esc(m.id)+'&#39;)"><i class="fas fa-pen"></i> Editar módulo</button>':'')+'</div>';
+    var hero='<div style="display:flex;border-radius:22px;overflow:hidden;border:1px solid '+C.line+';background:'+C.card+';margin-bottom:18px;min-height:190px" class="tr-split">'+
+      '<div style="flex:1 1 50%;padding:24px 26px;display:flex;flex-direction:column;justify-content:center;gap:10px">'+
+        (m.categoria?('<span class="tr-chip" style="background:rgba(255,128,0,.14);color:'+C.orL+';align-self:flex-start"><i class="fas fa-tag"></i> '+esc(m.categoria)+'</span>'):'')+
+        '<div style="font-size:24px;font-weight:900;color:#fff;line-height:1.2">'+esc(m.titulo)+'</div>'+
+        (m.descricao?('<div style="color:'+C.sub+';font-size:14px;line-height:1.55">'+esc(m.descricao)+'</div>'):'')+
+        '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px"><div style="background:rgba(255,255,255,.04);border:1px solid '+C.line+';border-radius:14px;padding:10px 14px"><div style="font-size:11px;color:'+C.mut+';text-transform:uppercase;letter-spacing:.6px;font-weight:700">Progresso do módulo</div><div style="font-size:24px;font-weight:900;color:'+(p>=100?'#4ade80':C.orL)+'">'+p+'% <span style="font-size:13px;color:'+C.sub+';font-weight:600">concluído</span></div></div>'+
+          '<div style="color:'+C.mut+';font-size:13px"><i class="fas fa-layer-group"></i> '+todas.length+' aulas'+(durTotal(m)?(' · <i class="far fa-clock"></i> '+fmtDur(durTotal(m))):'')+'</div></div></div>'+
+      '<div style="flex:1 1 50%;min-height:190px;'+(cap?('background:url(&quot;'+esc(cap)+'&quot;) center/cover'):('background:radial-gradient(circle at 70% 30%,rgba(255,160,64,.55),transparent 55%),linear-gradient(135deg,#2a1505,#111)'))+';position:relative">'+(cap?'':'<i class="fas fa-graduation-cap" style="position:absolute;right:30px;bottom:22px;font-size:90px;color:rgba(255,255,255,.12)"></i>')+'</div></div>';
+    /* lista lateral */
+    var q=String(V.buscaAula||'').toLowerCase();
+    var lado='<div class="tr-side" style="width:360px;flex:0 0 auto;background:'+C.card+';border:1px solid '+C.line+';border-radius:18px;overflow:auto;max-height:calc(100vh - 160px);position:sticky;top:12px">'+
+      '<div style="padding:14px 16px;border-bottom:1px solid '+C.line+'"><div style="font-weight:900;color:#fff;margin-bottom:10px">Seu conteúdo</div><div style="position:relative"><i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:'+C.mut+';font-size:13px"></i><input class="tr-in" style="padding:9px 12px 9px 34px;font-size:13px" placeholder="Buscar aula" value="'+esc(V.buscaAula||'')+'" oninput="__gwaTrBuscaAula(this.value)"></div></div>'+
+      (m.unidades||[]).map(function(u,ui){ var au=(u.aulas||[]).filter(function(a){ return !q||String(a.titulo||'').toLowerCase().indexOf(q)>=0; }); if(q&&!au.length) return '';
+        var nf=(u.aulas||[]).filter(function(a){ return f[a.id]; }).length, nt=(u.aulas||[]).length, ok=nt&&nf===nt, aberta=(V.abertas[u.id]!==false)||!!q;
+        return '<div><div onclick="__gwaTrUni(&#39;'+esc(u.id)+'&#39;)" style="display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;background:rgba(255,255,255,.02);border-top:1px solid '+C.line+'"><i class="fas fa-chevron-'+(aberta?'down':'right')+'" style="color:'+C.mut+';font-size:11px;width:12px"></i><div style="flex:1"><div style="font-weight:800;color:#fff;font-size:14px">'+esc(u.titulo||('Unidade '+(ui+1)))+'</div><div style="font-size:11.5px;color:'+C.mut+'">'+nf+'/'+nt+' aulas</div></div>'+(ok?'<span class="tr-chip" style="background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.4)">Concluído</span>':'')+'</div>'+
+          (aberta?au.map(function(a){ var T=TIPOS[a.tipo]||TIPOS.texto, feito=!!f[a.id];
+            return '<div class="tr-aula'+(V.aula===a.id?' on':'')+'" onclick="__gwaTrAula(&#39;'+esc(a.id)+'&#39;)"><div class="tr-ico" style="background:'+T[2]+'22;color:'+T[2]+'"><i class="fas '+T[1]+'"></i></div><div style="flex:1;min-width:0"><div style="color:#fff;font-weight:700;font-size:13.5px;line-height:1.3">'+esc(a.titulo||'Aula')+'</div><div style="font-size:11.5px;color:'+C.mut+';margin-top:2px">'+T[0]+(a.duracao?(' · '+fmtDur(a.duracao)):'')+'</div></div>'+
+              (feito?'<i class="fas fa-circle-check" style="color:'+C.ok+';font-size:18px"></i>':'<i class="far fa-circle" style="color:'+C.mut+';font-size:18px"></i>')+'</div>'; }).join(''):'')+'</div>'; }).join('')+'</div>';
+    /* conteudo da aula */
+    var main;
+    if(!cur){ main='<div style="padding:50px;text-align:center;color:'+C.mut+'">Este módulo ainda não tem aulas.</div>'; }
+    else { var a=cur.a, T=TIPOS[a.tipo]||TIPOS.texto, feito=!!f[a.id], idx=todas.map(function(x){ return x.id; }).indexOf(a.id), ant=todas[idx-1], prx=todas[idx+1];
+      main='<div style="background:'+C.card+';border:1px solid '+C.line+';border-radius:18px;padding:22px 24px">'+
+        '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><div class="tr-ico" style="background:'+T[2]+'22;color:'+T[2]+';width:46px;height:46px;flex-basis:46px;font-size:19px"><i class="fas '+T[1]+'"></i></div><div style="flex:1"><div style="font-size:12px;color:'+C.mut+';text-transform:uppercase;letter-spacing:.7px;font-weight:700">'+esc(cur.u.titulo||('Unidade '+(cur.ui+1)))+' · Aula '+(cur.ai+1)+' · '+T[0]+(a.duracao?(' · '+fmtDur(a.duracao)):'')+'</div><div style="font-size:21px;font-weight:900;color:#fff;margin-top:2px">'+esc(a.titulo||'Aula')+'</div></div></div>'+
+        ((a.tipo!=='texto'||a.link)?('<div style="margin-bottom:18px">'+midiaHTML(a)+'</div>'):'')+
+        (String(a.texto||'').trim()?('<div class="tr-texto" style="'+(a.tipo==='texto'?'':'border-top:1px solid '+C.line+';padding-top:16px')+'">'+textoHTML(a.texto)+'</div>'):'')+
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px;padding-top:16px;border-top:1px solid '+C.line+'">'+
+          (ant?'<button class="tr-btn sec" onclick="__gwaTrAula(&#39;'+esc(ant.id)+'&#39;)"><i class="fas fa-arrow-left"></i> Anterior</button>':'')+
+          '<button class="tr-btn '+(feito?'ok':'pri')+'" style="margin-left:auto" onclick="__gwaTrFeito(&#39;'+esc(a.id)+'&#39;)"><i class="fas '+(feito?'fa-circle-check':'fa-check')+'"></i> '+(feito?'Aula concluída':'Marcar como concluída')+'</button>'+
+          (prx?'<button class="tr-btn sec" onclick="__gwaTrAula(&#39;'+esc(prx.id)+'&#39;)">Próxima <i class="fas fa-arrow-right"></i></button>':'')+'</div>'+
+        '<div style="margin-top:18px;background:rgba(255,255,255,.03);border:1px solid '+C.line+';border-radius:14px;padding:12px 14px"><div class="tr-lbl"><i class="fas fa-pen-to-square" style="color:'+C.or+'"></i> Minhas anotações desta aula <span style="text-transform:none;letter-spacing:0;font-weight:600">(só você vê)</span></div><textarea class="tr-in" rows="3" placeholder="Anote o que achou importante…" oninput="__gwaTrNota(&#39;'+esc(a.id)+'&#39;,this.value)" style="resize:vertical">'+esc(((progDe(m).notas)||{})[a.id]||'')+'</textarea><div id="trNotaOk" style="font-size:11.5px;color:'+C.mut+';margin-top:4px;min-height:14px"></div></div>'+
+        (p>=100?('<div style="margin-top:18px;background:linear-gradient(135deg,rgba(34,197,94,.16),rgba(34,197,94,.05));border:1px solid rgba(34,197,94,.45);border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:14px"><div style="font-size:30px">🏆</div><div><div style="font-weight:900;color:#4ade80;font-size:16px">Parabéns! Você concluiu este módulo.</div><div style="color:'+C.sub+';font-size:13px">Continue assim — veja os outros módulos disponíveis.</div></div></div>'):'')+
+      '</div>'; }
+    return topo+hero+'<div class="tr-split" style="display:flex;gap:18px;align-items:flex-start"><div style="flex:1;min-width:0">'+main+'</div>'+lado+'</div>'; }
+
+  /* ---------- tela: administracao ---------- */
+  function telaAdm(){ var lista=(MODS||[]).slice().sort(function(a,b){ return (Number(a.ordem)||0)-(Number(b.ordem)||0); });
+    var users=(window._usersCache||[]);
+    var linhas=lista.map(function(m){ var progs=(PROG||[]).filter(function(p){ return p.modId===m.id; }); var nA=aulasDe(m).length;
+      var conc=progs.filter(function(p){ return nA && Object.keys(p.feitos||{}).filter(function(k){ return aulasDe(m).some(function(a){ return a.id===k; }); }).length>=nA; }).length;
+      return '<tr style="border-top:1px solid '+C.line+'"><td style="padding:12px"><div style="display:flex;align-items:center;gap:12px"><div style="width:64px;height:40px;border-radius:8px;flex:0 0 64px;'+(m.capa?('background:url(&quot;'+esc(capaUrl(m.capa))+'&quot;) center/cover'):('background:'+C.gr))+'"></div><div><div style="color:#fff;font-weight:800">'+esc(m.titulo||'Sem título')+'</div><div style="font-size:12px;color:'+C.mut+'">'+esc(m.categoria||'Sem categoria')+' · '+((m.setores&&m.setores.length)?m.setores.map(function(s){ var x=SETORES.filter(function(z){ return z[0]===s; })[0]; return x?x[1]:s; }).join(', '):'Todos os setores')+'</div></div></div></td>'+
+        '<td style="padding:12px;text-align:center">'+(m.unidades||[]).length+'</td><td style="padding:12px;text-align:center">'+nA+'</td>'+
+        '<td style="padding:12px;text-align:center">'+progs.length+' <span style="color:'+C.mut+'">/</span> <b style="color:#4ade80">'+conc+'</b></td>'+
+        '<td style="padding:12px;text-align:center">'+(m.publicado===false?'<span class="tr-chip" style="background:rgba(251,191,36,.12);color:#fbbf24">Rascunho</span>':'<span class="tr-chip" style="background:rgba(34,197,94,.12);color:#4ade80">Publicado</span>')+'</td>'+
+        '<td style="padding:12px;text-align:right;white-space:nowrap"><button class="tr-btn sec" style="padding:7px 10px" title="Ver" onclick="__gwaTrAbrir(&#39;'+esc(m.id)+'&#39;)"><i class="fas fa-eye"></i></button> <button class="tr-btn sec" style="padding:7px 10px" title="Progresso da equipe" onclick="__gwaTrEquipe(&#39;'+esc(m.id)+'&#39;)"><i class="fas fa-users"></i></button> <button class="tr-btn sec" style="padding:7px 10px" title="Editar" onclick="__gwaTrEditar(&#39;'+esc(m.id)+'&#39;)"><i class="fas fa-pen"></i></button> <button class="tr-btn sec" style="padding:7px 10px;color:#f87171" title="Excluir" onclick="__gwaTrExcluir(&#39;'+esc(m.id)+'&#39;)"><i class="fas fa-trash"></i></button></td></tr>'; }).join('');
+    return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px"><button class="tr-btn sec" onclick="__gwaTrVoltar()"><i class="fas fa-arrow-left"></i> Ver módulos</button><div style="font-size:20px;font-weight:900;color:#fff">Gerenciar treinamento</div><button class="tr-btn pri" style="margin-left:auto" onclick="__gwaTrEditar(&#39;&#39;)"><i class="fas fa-plus"></i> Novo módulo</button></div>'+
+      '<div style="background:'+C.card+';border:1px solid '+C.line+';border-radius:18px;overflow:auto"><table style="width:100%;border-collapse:collapse;color:'+C.sub+';font-size:13.5px;min-width:760px"><thead><tr style="color:'+C.mut+';font-size:11px;text-transform:uppercase;letter-spacing:.6px;text-align:left"><th style="padding:12px">Módulo</th><th style="padding:12px;text-align:center">Unidades</th><th style="padding:12px;text-align:center">Aulas</th><th style="padding:12px;text-align:center">Iniciaram / concluíram</th><th style="padding:12px;text-align:center">Status</th><th></th></tr></thead><tbody>'+
+      (linhas||'<tr><td colspan="6" style="padding:30px;text-align:center;color:'+C.mut+'">Nenhum módulo ainda. Clique em <b>Novo módulo</b>.</td></tr>')+'</tbody></table></div>'+
+      '<div style="margin-top:12px;font-size:12.5px;color:'+C.mut+';line-height:1.6"><i class="fas fa-circle-info" style="color:'+C.or+'"></i> Vídeo, áudio e PDF: cole o link de compartilhamento do Google Drive (o arquivo precisa estar como "Qualquer pessoa com o link"). Vídeo do YouTube também funciona.</div>'; }
+  function telaEquipe(){ var m=(MODS||[]).filter(function(x){ return x.id===V.mod; })[0]; if(!m) return telaAdm(); var a=aulasDe(m);
+    var progs=(PROG||[]).filter(function(p){ return p.modId===m.id; }).map(function(p){ var n=a.filter(function(x){ return (p.feitos||{})[x.id]; }).length; return {nome:p.nome||p.login,login:p.login,n:n,pct:a.length?Math.round(n/a.length*100):0,em:p.atualizadoEm}; }).sort(function(x,y){ return y.pct-x.pct; });
+    return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><button class="tr-btn sec" onclick="__gwaTrAdm()"><i class="fas fa-arrow-left"></i> Gerenciar</button><div style="font-size:19px;font-weight:900;color:#fff">Progresso da equipe · '+esc(m.titulo)+'</div></div>'+
+      '<div style="background:'+C.card+';border:1px solid '+C.line+';border-radius:18px;overflow:auto"><table style="width:100%;border-collapse:collapse;color:'+C.sub+';font-size:13.5px"><thead><tr style="color:'+C.mut+';font-size:11px;text-transform:uppercase;letter-spacing:.6px;text-align:left"><th style="padding:12px">Consultor</th><th style="padding:12px">Progresso</th><th style="padding:12px;text-align:center">Aulas</th><th style="padding:12px">Última atividade</th></tr></thead><tbody>'+
+      (progs.map(function(p){ return '<tr style="border-top:1px solid '+C.line+'"><td style="padding:12px;color:#fff;font-weight:700">'+esc(p.nome)+'</td><td style="padding:12px;min-width:200px"><div class="tr-bar'+(p.pct>=100?' ok':'')+'"><div style="width:'+p.pct+'%"></div></div><div style="font-size:12px;margin-top:4px;color:'+(p.pct>=100?'#4ade80':C.sub)+'">'+p.pct+'%</div></td><td style="padding:12px;text-align:center">'+p.n+'/'+a.length+'</td><td style="padding:12px">'+(p.em?new Date(p.em).toLocaleString('pt-BR'):'—')+'</td></tr>'; }).join('')||'<tr><td colspan="4" style="padding:26px;text-align:center;color:'+C.mut+'">Ninguém começou este módulo ainda.</td></tr>')+'</tbody></table></div>'; }
+
+  function telaEditor(){ var m=V.edit; if(!m) return telaAdm();
+    var tipoSel=function(ui,ai,v){ return '<select class="tr-in" style="width:auto" onchange="__gwaTrE(&#39;aula&#39;,'+ui+','+ai+',&#39;tipo&#39;,this.value,1)">'+Object.keys(TIPOS).map(function(k){ return '<option value="'+k+'"'+(v===k?' selected':'')+'>'+TIPOS[k][0]+'</option>'; }).join('')+'</select>'; };
+    var setHTML=SETORES.map(function(s){ var on=(m.setores||[]).indexOf(s[0])>=0; return '<label style="display:inline-flex;align-items:center;gap:7px;margin:0 14px 8px 0;color:'+C.sub+';font-size:13.5px;cursor:pointer"><input type="checkbox" '+(on?'checked':'')+' onchange="__gwaTrSetor(&#39;'+s[0]+'&#39;,this.checked)" style="accent-color:'+C.or+';width:16px;height:16px"> '+s[1]+'</label>'; }).join('');
+    var uniHTML=(m.unidades||[]).map(function(u,ui){
+      return '<div style="background:'+C.card2+';border:1px solid '+C.line+';border-radius:16px;padding:14px 16px;margin-bottom:14px">'+
+        '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="tr-chip" style="background:rgba(255,128,0,.14);color:'+C.orL+'">Unidade '+(ui+1)+'</span><input class="tr-in" style="flex:1" value="'+esc(u.titulo)+'" placeholder="Nome da unidade" oninput="__gwaTrE(&#39;uni&#39;,'+ui+',0,&#39;titulo&#39;,this.value)">'+
+          '<button class="tr-btn sec" style="padding:8px 10px" title="Subir" onclick="__gwaTrMover(&#39;uni&#39;,'+ui+',0,-1)"><i class="fas fa-arrow-up"></i></button><button class="tr-btn sec" style="padding:8px 10px" title="Descer" onclick="__gwaTrMover(&#39;uni&#39;,'+ui+',0,1)"><i class="fas fa-arrow-down"></i></button><button class="tr-btn sec" style="padding:8px 10px;color:#f87171" title="Excluir unidade" onclick="__gwaTrRemover(&#39;uni&#39;,'+ui+',0)"><i class="fas fa-trash"></i></button></div>'+
+        (u.aulas||[]).map(function(a,ai){ var T=TIPOS[a.tipo]||TIPOS.texto;
+          return '<div style="border:1px solid '+C.line+';border-left:4px solid '+T[2]+';border-radius:12px;padding:12px;margin:0 0 10px;background:'+C.card+'">'+
+            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><i class="fas '+T[1]+'" style="color:'+T[2]+';width:18px"></i>'+tipoSel(ui,ai,a.tipo)+'<input class="tr-in" style="flex:1 1 220px" value="'+esc(a.titulo)+'" placeholder="Título da aula" oninput="__gwaTrE(&#39;aula&#39;,'+ui+','+ai+',&#39;titulo&#39;,this.value)"><input class="tr-in" style="width:120px" title="Duração em minutos" value="'+esc(a.duracao||'')+'" placeholder="Duração (min)" inputmode="numeric" oninput="__gwaTrE(&#39;aula&#39;,'+ui+','+ai+',&#39;duracao&#39;,this.value)">'+
+              '<button class="tr-btn sec" style="padding:8px 10px" onclick="__gwaTrMover(&#39;aula&#39;,'+ui+','+ai+',-1)"><i class="fas fa-arrow-up"></i></button><button class="tr-btn sec" style="padding:8px 10px" onclick="__gwaTrMover(&#39;aula&#39;,'+ui+','+ai+',1)"><i class="fas fa-arrow-down"></i></button><button class="tr-btn sec" style="padding:8px 10px;color:#f87171" onclick="__gwaTrRemover(&#39;aula&#39;,'+ui+','+ai+')"><i class="fas fa-trash"></i></button></div>'+
+            (a.tipo!=='texto'?('<div style="margin-top:8px"><input class="tr-in" value="'+esc(a.link)+'" placeholder="'+(a.tipo==='link'?'https://...':'Link do Google Drive (ou YouTube para vídeo)')+'" oninput="__gwaTrE(&#39;aula&#39;,'+ui+','+ai+',&#39;link&#39;,this.value)"></div>'):'')+
+            '<div style="margin-top:8px"><textarea class="tr-in" rows="'+(a.tipo==='texto'?8:3)+'" placeholder="'+(a.tipo==='texto'?'Escreva o conteúdo. Use # Título, ## Subtítulo, - lista, **negrito**, > destaque':'Texto de apoio (opcional): resumo, pontos-chave...')+'" oninput="__gwaTrE(&#39;aula&#39;,'+ui+','+ai+',&#39;texto&#39;,this.value)" style="resize:vertical;line-height:1.5">'+esc(a.texto)+'</textarea></div></div>'; }).join('')+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">'+Object.keys(TIPOS).map(function(k){ return '<button class="tr-btn sec" style="padding:8px 12px;font-size:12.5px" onclick="__gwaTrNovaAula('+ui+',&#39;'+k+'&#39;)"><i class="fas '+TIPOS[k][1]+'" style="color:'+TIPOS[k][2]+'"></i> + '+TIPOS[k][0]+'</button>'; }).join('')+'</div></div>'; }).join('');
+    return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px"><button class="tr-btn sec" onclick="__gwaTrAdm()"><i class="fas fa-arrow-left"></i> Voltar</button><div style="font-size:20px;font-weight:900;color:#fff">'+(m.__novo?'Novo módulo':'Editar módulo')+'</div><div style="margin-left:auto;display:flex;gap:8px"><button class="tr-btn sec" onclick="__gwaTrSalvar(1)"><i class="fas fa-eye"></i> Salvar e ver</button><button class="tr-btn pri" onclick="__gwaTrSalvar()"><i class="fas fa-floppy-disk"></i> Salvar</button></div></div>'+
+      '<div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px" class="tr-split">'+
+        '<div><div style="background:'+C.card+';border:1px solid '+C.line+';border-radius:18px;padding:18px;margin-bottom:16px;display:grid;gap:12px">'+
+          '<div><div class="tr-lbl">Título do módulo *</div><input class="tr-in" value="'+esc(m.titulo)+'" placeholder="Ex.: Técnicas de negociação" oninput="__gwaTrE(&#39;mod&#39;,0,0,&#39;titulo&#39;,this.value)"></div>'+
+          '<div><div class="tr-lbl">Descrição</div><textarea class="tr-in" rows="3" oninput="__gwaTrE(&#39;mod&#39;,0,0,&#39;descricao&#39;,this.value)" placeholder="O que o consultor vai aprender">'+esc(m.descricao)+'</textarea></div>'+
+          '<div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:12px"><div><div class="tr-lbl">Categoria</div><input class="tr-in" value="'+esc(m.categoria)+'" placeholder="Ex.: Vendas, Produto, Atendimento" oninput="__gwaTrE(&#39;mod&#39;,0,0,&#39;categoria&#39;,this.value)"></div><div><div class="tr-lbl">Capa (link do Drive ou imagem)</div><input class="tr-in" value="'+esc(m.capa)+'" placeholder="https://drive.google.com/file/d/..." oninput="__gwaTrE(&#39;mod&#39;,0,0,&#39;capa&#39;,this.value,1)"></div><div><div class="tr-lbl">Ordem</div><input class="tr-in" value="'+esc(m.ordem||'')+'" inputmode="numeric" oninput="__gwaTrE(&#39;mod&#39;,0,0,&#39;ordem&#39;,this.value)"></div></div></div>'+
+          uniHTML+'<button class="tr-btn sec" style="width:100%;justify-content:center;border-style:dashed;padding:14px" onclick="__gwaTrNovaUni()"><i class="fas fa-plus"></i> Adicionar unidade</button></div>'+
+        '<div><div style="background:'+C.card+';border:1px solid '+C.line+';border-radius:18px;padding:18px;position:sticky;top:12px">'+
+          '<div class="tr-lbl">Prévia da capa</div><div style="height:140px;border-radius:12px;margin-bottom:14px;'+(m.capa?('background:url(&quot;'+esc(capaUrl(m.capa))+'&quot;) center/cover'):('background:'+C.gr))+'"></div>'+
+          '<div class="tr-lbl">Quem pode ver</div><div style="font-size:12px;color:'+C.mut+';margin-bottom:8px">Nenhum marcado = todos os setores</div>'+setHTML+
+          '<label style="display:flex;align-items:center;gap:9px;margin-top:12px;color:#fff;font-weight:700;cursor:pointer"><input type="checkbox" '+(m.publicado!==false?'checked':'')+' onchange="__gwaTrE(&#39;mod&#39;,0,0,&#39;publicado&#39;,this.checked)" style="accent-color:'+C.or+';width:17px;height:17px"> Publicado (visível para os consultores)</label>'+
+          '<div style="margin-top:16px;font-size:12px;color:'+C.mut+';line-height:1.6;border-top:1px solid '+C.line+';padding-top:12px"><b style="color:'+C.sub+'">Dicas</b><br>• Vídeo/áudio/PDF: link do Drive com acesso "Qualquer pessoa com o link".<br>• Texto: # título, ## subtítulo, - item, **negrito**, &gt; destaque.<br>• Duração em minutos (opcional).</div></div></div></div>'; }
+
+  /* ---------- render ---------- */
+  function render(){ var c=document.getElementById('acadContent'); if(!c) return; css();
+    if(MODS===null){ c.innerHTML='<div style="padding:40px;text-align:center;color:'+C.mut+'"><i class="fas fa-spinner fa-spin"></i> Carregando treinamento…</div>'; carregar().then(render); return; }
+    var h=V.tela==='modulo'?telaModulo():(V.tela==='adm'&&ehAdm()?telaAdm():(V.tela==='editor'&&ehAdm()?telaEditor():(V.tela==='equipe'&&ehAdm()?telaEquipe():telaLista())));
+    c.innerHTML='<div class="tr-wrap">'+h+'</div>'; }
+  function marcaAba(){ var t=document.getElementById('acadTabs'); if(!t) return;
+    if(t.innerHTML.indexOf('__gwaTrTab')<0){ var b=document.createElement('button'); b.className='acad-tab-btn'; b.setAttribute('data-tr','1'); b.setAttribute('onclick','__gwaTrTab()'); b.innerHTML='<i class="fas fa-graduation-cap"></i> Treinamento'; var ref=t.children[1]||null; t.insertBefore(b,ref); }
+    [].forEach.call(t.querySelectorAll('.acad-tab-btn'),function(x){ var on=(_acadViewSafe()==='treinamento'); if(x.getAttribute('data-tr')==='1') x.classList.toggle('active',on); else if(on) x.classList.remove('active'); }); }
+  function _acadViewSafe(){ try{ return _acadView; }catch(e){ return ''; } }
+  var _prev=window._acadRenderWithState;
+  window._acadRenderWithState=function(st){
+    if(_acadViewSafe()==='treinamento'){ if(typeof _prev==='function'){ try{ _acadView='inicio'; _prev(st); }catch(e){} _acadView='treinamento'; } marcaAba(); render(); return; }
+    if(typeof _prev==='function') _prev(st); marcaAba(); };
+  window.__gwaTrTab=function(){ V.tela=V.tela||'lista'; if(V.tela==='editor'||V.tela==='equipe'||V.tela==='adm') V.tela='lista'; if(typeof acadSetView==='function') acadSetView('treinamento'); };
+
+  /* ---------- acoes ---------- */
+  window.__gwaTrAbrir=function(id){ V.tela='modulo'; V.mod=id; V.aula=null; V.buscaAula=''; render(); window.scrollTo&&window.scrollTo({top:0,behavior:'smooth'}); };
+  window.__gwaTrVoltar=function(){ V.tela='lista'; V.mod=null; V.aula=null; render(); };
+  window.__gwaTrAula=function(id){ V.aula=id; render(); var c=document.getElementById('acadContent'); if(c&&c.getBoundingClientRect().top<0) c.scrollIntoView({behavior:'smooth'}); };
+  window.__gwaTrUni=function(id){ V.abertas[id]=(V.abertas[id]===false); render(); };
+  window.__gwaTrF=function(k,v){ V[k]=v; render(); };
+  var _tB=null; window.__gwaTrBusca=function(v){ V.busca=v; clearTimeout(_tB); _tB=setTimeout(function(){ render(); var e=document.getElementById('trBusca'); if(e){ e.focus(); e.setSelectionRange(v.length,v.length); } },250); };
+  window.__gwaTrBuscaAula=function(v){ V.buscaAula=v; clearTimeout(_tB); _tB=setTimeout(function(){ render(); var e=document.querySelector('.tr-side input'); if(e){ e.focus(); e.setSelectionRange(v.length,v.length); } },250); };
+  window.__gwaTrVerComo=function(){ V.verComo=!V.verComo; render(); };
+  window.__gwaTrFeito=function(aid){ var m=(MODS||[]).filter(function(x){ return x.id===V.mod; })[0]; if(!m) return; var p=progDe(m); p.feitos=p.feitos||{};
+    var antes=pctDe(m); var vai=!p.feitos[aid]; if(vai) p.feitos[aid]=Date.now(); else delete p.feitos[aid];
+    p.nome=nome(); p.login=login(); p.modId=m.id; p.atualizadoEm=Date.now(); p.ultimo=aid;
+    if(!(PROG||[]).some(function(x){ return x.id===p.id; })) PROG.push(p);
+    if(vai){ var todas=aulasDe(m), idx=todas.map(function(x){ return x.id; }).indexOf(aid), prx=todas.slice(idx+1).filter(function(x){ return !p.feitos[x.id]; })[0]; if(prx) V.aula=prx.id; }
+    if(!(PROG||[]).some(function(x){ return x.id===p.id; })) PROG.push(p);
+    render(); if(antes<100&&pctDe(m)>=100) confete(); put('acad_modprog',p).then(function(ok){ if(!ok) alert('Não consegui salvar seu progresso. Verifique a internet e tente de novo.'); }); };
+  var _tN=null; window.__gwaTrNota=function(aid,v){ var m=(MODS||[]).filter(function(x){ return x.id===V.mod; })[0]; if(!m) return; var p=progDe(m); p.notas=p.notas||{}; p.notas[aid]=v; p.nome=nome(); p.login=login(); p.modId=m.id;
+    if(!(PROG||[]).some(function(x){ return x.id===p.id; })) PROG.push(p); var el=document.getElementById('trNotaOk'); if(el) el.textContent='Salvando…';
+    clearTimeout(_tN); _tN=setTimeout(function(){ put('acad_modprog',p).then(function(ok){ var e=document.getElementById('trNotaOk'); if(e) e.textContent=ok?'Anotação salva ✓':'Não consegui salvar a anotação.'; }); },900); };
+  function confete(){ try{ var box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:999999;overflow:hidden'; var cores=['#ff8000','#ffa040','#22c55e','#fbbf24','#ffffff','#3b82f6'];
+    for(var i=0;i<90;i++){ var d=document.createElement('div'); var w=6+Math.random()*7; d.style.cssText='position:absolute;top:-20px;left:'+(Math.random()*100)+'%;width:'+w+'px;height:'+(w*1.6)+'px;background:'+cores[i%cores.length]+';border-radius:2px;animation:trPop '+(1.8+Math.random()*1.6)+'s cubic-bezier(.2,.6,.4,1) '+(Math.random()*.5)+'s forwards'; box.appendChild(d); }
+    document.body.appendChild(box); setTimeout(function(){ box.remove(); },4200); }catch(e){} }
+  /* admin */
+  window.__gwaTrAdm=function(){ if(!ehAdm()) return; V.tela='adm'; carregar(true).then(render); render(); };
+  window.__gwaTrEquipe=function(id){ V.tela='equipe'; V.mod=id; render(); };
+  window.__gwaTrEditar=function(id){ if(!ehAdm()) return; var m=id?(MODS||[]).filter(function(x){ return x.id===id; })[0]:null;
+    V.edit=m?JSON.parse(JSON.stringify(m)):{__novo:true,id:uid('mod_'),titulo:'',descricao:'',categoria:'',capa:'',setores:[],publicado:true,ordem:(MODS||[]).length+1,unidades:[{id:uid('u_'),titulo:'Unidade 1',aulas:[]}]};
+    V.tela='editor'; render(); };
+  window.__gwaTrE=function(nivel,ui,ai,campo,v,rer){ var m=V.edit; if(!m) return; var alvo=nivel==='mod'?m:(nivel==='uni'?m.unidades[ui]:m.unidades[ui].aulas[ai]); if(!alvo) return; alvo[campo]=v; if(rer) render(); };
+  window.__gwaTrSetor=function(s,on){ var m=V.edit; m.setores=(m.setores||[]).filter(function(x){ return x!==s; }); if(on) m.setores.push(s); };
+  window.__gwaTrNovaUni=function(){ var m=V.edit; m.unidades.push({id:uid('u_'),titulo:'Unidade '+(m.unidades.length+1),aulas:[]}); render(); };
+  window.__gwaTrNovaAula=function(ui,tipo){ V.edit.unidades[ui].aulas.push({id:uid('a_'),tipo:tipo,titulo:'',duracao:'',link:'',texto:''}); render(); };
+  window.__gwaTrMover=function(nivel,ui,ai,d){ var arr=nivel==='uni'?V.edit.unidades:V.edit.unidades[ui].aulas, i=nivel==='uni'?ui:ai, j=i+d; if(j<0||j>=arr.length) return; var t=arr[i]; arr[i]=arr[j]; arr[j]=t; render(); };
+  window.__gwaTrRemover=function(nivel,ui,ai){ if(!confirm(nivel==='uni'?'Excluir esta unidade e todas as aulas dela?':'Excluir esta aula?')) return; if(nivel==='uni') V.edit.unidades.splice(ui,1); else V.edit.unidades[ui].aulas.splice(ai,1); render(); };
+  window.__gwaTrSalvar=function(ver){ var m=V.edit; if(!m) return; if(!String(m.titulo||'').trim()){ alert('Dê um título ao módulo.'); return; }
+    var semLink=[]; m.unidades.forEach(function(u){ u.aulas.forEach(function(a){ if(!String(a.titulo||'').trim()) a.titulo=(TIPOS[a.tipo]||TIPOS.texto)[0]; if(a.tipo!=='texto'&&!String(a.link||'').trim()) semLink.push(a.titulo); }); });
+    if(semLink.length&&!confirm('Estas aulas estão sem link: '+semLink.join(', ')+'.\n\nSalvar mesmo assim?')) return;
+    var o=JSON.parse(JSON.stringify(m)); delete o.__novo; o.ordem=Number(o.ordem)||0; o.atualizadoEm=Date.now(); o.atualizadoPor=login(); if(!o.criadoEm){ o.criadoEm=Date.now(); o.criadoPor=login(); }
+    put('acad_modulos',o).then(function(ok){ if(!ok){ alert('Não consegui salvar. Tente de novo.'); return; }
+      MODS=(MODS||[]).filter(function(x){ return x.id!==o.id; }).concat([o]); V.edit=null;
+      if(ver){ V.tela='modulo'; V.mod=o.id; V.aula=null; } else V.tela='adm'; render(); }); };
+  window.__gwaTrExcluir=function(id){ var m=(MODS||[]).filter(function(x){ return x.id===id; })[0]; if(!m) return;
+    if(!confirm('Excluir o módulo "'+m.titulo+'"?\n\nEle some para todos os consultores. O progresso já registrado fica guardado.')) return;
+    var o=Object.assign({},m,{removido:true,removidoEm:Date.now(),removidoPor:login()});
+    put('acad_modulos',o).then(function(ok){ if(!ok){ alert('Não consegui excluir.'); return; } MODS=(MODS||[]).filter(function(x){ return x.id!==id; }); render(); }); };
 })();
 
 </script>
