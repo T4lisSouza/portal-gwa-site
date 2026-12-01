@@ -24867,6 +24867,14 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     C+'.gwaMobBurger:not(.gwaMobBurger--mini){background:'+P.card2+' !important;border:1px solid '+P.line+' !important}'+
     C+'.gwaMobBurger:not(.gwaMobBurger--mini)>span{background:'+P.h+' !important}';
 
+  /* barra "Sincronizando dados": so aparece enquanto sincroniza (antes ficava visivel no menu lateral
+     e, se a API respondesse sem dados, nunca saia) */
+  css+='.mc-sync-bar{transition:transform .3s ease,opacity .25s ease,visibility 0s linear .3s}'+
+    '.mc-sync-bar:not(.show){opacity:0 !important;visibility:hidden !important;pointer-events:none}'+
+    '.mc-sync-bar.show{transition:transform .3s ease,opacity .25s ease}'+
+    'html[data-gwa-menu="lateral"] .mc-sync-bar{top:0 !important;left:236px !important}'+
+    '@media(min-width:1600px){html[data-gwa-menu="lateral"] .mc-sync-bar{left:256px !important}}'+
+    '@media(max-width:768px){html[data-gwa-menu="lateral"] .mc-sync-bar{left:0 !important;top:60px !important}}';
   var st=document.createElement('style'); st.id='gwaTemaGlobalCss'; st.textContent=css;
   (document.head||document.documentElement).appendChild(st);
 
@@ -24921,6 +24929,16 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     try{ var ac=document.getElementById('tab-academia'); if(ac && ac.classList.contains('active') && window.renderAcademia) window.renderAcademia(); }catch(e){}
     setTimeout(function(){ html.classList.remove('gwaTemaTrocando'); },450);
   };
+
+  /* seguranca: a barra de sincronizacao nunca fica presa (some no maximo em 6 s) */
+  (function(){ var tSync=null;
+    function esconder(){ var b=document.getElementById('syncBar'); if(b) b.classList.remove('show'); }
+    var origShow=window.showSyncBar;
+    if(typeof origShow==='function'){ window.showSyncBar=function(){ origShow.apply(this,arguments); if(tSync) clearTimeout(tSync); tSync=setTimeout(esconder,6000); }; }
+    var origLoad=window.loadFromAPI;
+    if(typeof origLoad==='function'){ window.loadFromAPI=function(){ var r; try{ r=origLoad.apply(this,arguments); }catch(e){ esconder(); throw e; }
+      if(r&&typeof r.then==='function') r.then(function(){ setTimeout(esconder,600); },function(){ setTimeout(esconder,600); }); else setTimeout(esconder,600); return r; }; }
+  })();
 
   var t=null;
   function agendar(){ if(t) return; t=setTimeout(function(){ t=null; montar(); },120); }
