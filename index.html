@@ -10166,7 +10166,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   async function loadCfg(){ try{ var r=await fetch(base()+'/api/vendas_config/atual',{headers:H()}); if(r.ok){ var j=await r.json(); if(j&&j.ok&&j.data){ _cfg=migraTabNeg(Object.assign({},DEF_CFG,j.data)); _cfg.metas=Object.assign({},DEF_CFG.metas,_cfg.metas); return _cfg; } } }catch(e){} _cfg=JSON.parse(JSON.stringify(DEF_CFG)); return _cfg; }
   async function saveCfg(){ try{ await fetch(base()+'/api/vendas_config/atual',{method:'PUT',headers:H(),body:JSON.stringify(Object.assign({id:'atual'},_cfg))}); return true; }catch(e){ return false; } }
   async function loadVendas(){ try{ var r=await fetch(base()+'/api/vendas',{headers:H()}); if(r.ok){ var j=await r.json(); if(j&&j.ok){ var _lst=j.data||[]; try{ if(window.gwaPHAjustarVendas) _lst=await window.gwaPHAjustarVendas(_lst); }catch(e){} _vendas=_lst; return _vendas; } } }catch(e){} _vendas=_vendas||[]; return _vendas; }
-  async function saveVenda(v){ if(v&&v.ph&&window.gwaPHLimpar) v=window.gwaPHLimpar(v); /* grava sempre a venda original */ try{ var r=await fetch(base()+'/api/vendas/'+encodeURIComponent(v.id),{method:'PUT',headers:H(),body:JSON.stringify(v)}); gsUpsert(v); return r.ok; }catch(e){ return false; } }
+  async function saveVenda(v){ if(v&&v.ph&&window.gwaPHLimpar) v=window.gwaPHLimpar(v); /* grava sempre a venda original */ try{ var r=await fetch(base()+'/api/vendas/'+encodeURIComponent(v.id),{method:'PUT',headers:H(),body:JSON.stringify(v)}); if(!(window.gwaPHEhPH&&window.gwaPHEhPH(v))) gsUpsert(v); /* 1a Hab.: vai para a planilha so depois da confirmacao do Financeiro, pelo liquido */ return r.ok; }catch(e){ return false; } }
 
   /* ---- Google Sheets (conta conectada via Google Identity) ---- */
   var _gtoken=null, _gtokenExp=0;
@@ -10184,13 +10184,15 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   async function gsEnsureHeaderNeg(){ if(!negSep()||!gTokenOk()) return; try{ var r=await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+_cfg.negSheetId+'/values/A1:A1','GET'); var j=await r.json(); if(!(j.values&&j.values.length)){ await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+_cfg.negSheetId+'/values/A1:append?valueInputOption=RAW','POST',{values:[GS_HEADER_NEG]}); } }catch(e){} }
   async function gsApi(url,method,body){ return fetch(url,{method:method,headers:{'Authorization':'Bearer '+_gtoken,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}); }
   async function gsCreateSheet(){ var name=(_cfg.sheetName||'Vendas GWA'); var r=await gsApi('https://sheets.googleapis.com/v4/spreadsheets','POST',{properties:{title:name}}); var j=await r.json(); if(!j.spreadsheetId) throw new Error('Não foi possível criar a planilha'); _cfg.sheetId=j.spreadsheetId; await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+_cfg.sheetId+'/values/A1:append?valueInputOption=RAW','POST',{values:[GS_HEADER]}); await saveCfg(); return _cfg.sheetId; }
-  async function gsFullExport(){ if(!_cfg.sheetId) await gsCreateSheet(); var vend=(_vendas||[]).map(function(v){ return (v.ph&&window.gwaPHLimpar)?window.gwaPHLimpar(v):v; }).concat(window.gwaPHPendentesRaw?window.gwaPHPendentesRaw():[]).slice().sort(function(a,b){return (a.ts||0)-(b.ts||0);});
+  async function gsFullExport(){ if(!_cfg.sheetId) await gsCreateSheet(); var vend=(_vendas||[]).slice() /* 1a Hab.: so as confirmadas, ja pelo liquido */.sort(function(a,b){return (a.ts||0)-(b.ts||0);});
     var mainRows=(negSep()?vend.filter(function(v){return v.dept!=='negociacao';}):vend).map(gRow);
     try{ await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+_cfg.sheetId+'/values/A2:O:clear','POST',{}); }catch(e){} if(mainRows.length) await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+_cfg.sheetId+'/values/A2?valueInputOption=RAW','PUT',{values:mainRows});
     if(negSep()){ await gsEnsureHeaderNeg(); var negRows=vend.filter(function(v){return v.dept==='negociacao';}).map(gRowNeg); try{ await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+_cfg.negSheetId+'/values/A2:O:clear','POST',{}); }catch(e){} if(negRows.length) await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+_cfg.negSheetId+'/values/A2?valueInputOption=RAW','PUT',{values:negRows}); } }
   async function gsFindRowIn(sid,id){ if(!sid||!gTokenOk()) return -1; try{ var r=await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+sid+'/values/A:A','GET'); var j=await r.json(); var vals=(j.values||[]); for(var i=0;i<vals.length;i++){ if((vals[i][0]||'')===id) return i+1; } }catch(e){} return -1; }
   async function gsUpsert(v){ try{ if(!gTokenOk()) return; var sid=sheetForDept(v.dept); if(!sid) return; if(v.dept==='negociacao'&&negSep()) await gsEnsureHeaderNeg(); var data=rowFor(v); var lastCol=String.fromCharCode(64+data.length); var row=await gsFindRowIn(sid,v.id); if(row>0){ await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+sid+'/values/A'+row+':'+lastCol+row+'?valueInputOption=RAW','PUT',{values:[data]}); } else { await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+sid+'/values/A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{values:[data]}); } }catch(e){} }
   async function gsDelete(v){ try{ if(!gTokenOk()) return; var dept=(v&&v.dept)||'comercial'; var id=(v&&v.id)||v; var sid=sheetForDept(dept); if(!sid) return; var row=await gsFindRowIn(sid,id); if(row>0){ await gsApi('https://sheets.googleapis.com/v4/spreadsheets/'+sid+':batchUpdate','POST',{requests:[{deleteDimension:{range:{sheetId:0,dimension:'ROWS',startIndex:row-1,endIndex:row}}}]}); } }catch(e){} }
+  window.gwaVendasGS={ ok:function(){ return gTokenOk(); }, conectar:function(cb){ if(!_cfg){ alert('Abra o painel de Vendas uma vez para carregar a configuração do Google.'); return; } if(gTokenOk()){ cb&&cb(); return; } gConnect(cb); },
+    upsert:gsUpsert, remover:gsDelete, api:gsApi, negId:function(){ return (_cfg&&_cfg.negSheetId)||''; } };
   window.__gwaVendasGoogleConectar=function(){ gConnect(async function(){ try{ if(!_cfg.sheetId){ await gsCreateSheet(); } await gsFullExport(); alert('Google conectado! Planilha "'+(_cfg.sheetName||'Vendas GWA')+'" criada e preenchida. Novas vendas entram automaticamente.'); render(); }catch(e){ alert('Erro: '+(e&&e.message||e)); } }); };
   window.__gwaVendasGoogleSync=function(){ gConnect(async function(){ try{ await gsFullExport(); alert('Planilha atualizada com todas as vendas.'); }catch(e){ alert('Erro: '+(e&&e.message||e)); } }); };
 
@@ -11339,13 +11341,15 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function close(){ var o=document.getElementById('gwaPremOv'); if(o)o.style.display='none'; }
   window.gwaAbrirPremiacoes=open;
   function ensure(){ if(document.getElementById('gwaPremOv')) return; var o=document.createElement('div'); o.id='gwaPremOv'; o.style.cssText='position:fixed;inset:0;z-index:99992;background:linear-gradient(180deg,'+Co.bgA+','+Co.bgB+');display:none;flex-direction:column;overflow:auto'; o.innerHTML='<div id="gwaPremHead" style="position:sticky;top:0;background:'+Co.bgA+';border-bottom:3px solid '+Co.orangeD+';color:#fff;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;z-index:3"></div><div id="gwaPremBody" style="padding:22px;max-width:1120px;margin:0 auto;width:100%;box-sizing:border-box"></div>'; document.body.appendChild(o); }
-  function tabs(){ var t=isAdmin()?[['ctrl','Controle de premiações','fa-people-group'],['fin','Financeiro','fa-file-invoice-dollar']]:[['me','Minhas premiações','fa-trophy']]; try{ if(window.gwaPHPodeConfirmar&&window.gwaPHPodeConfirmar()){ var _np=window.gwaPHPendentes?window.gwaPHPendentes():0; t.push(['phconf','Confirmar vendas'+(_np?(' ('+_np+')'):''),'fa-file-circle-check']); } if(window.gwaPHPodeCashback&&window.gwaPHPodeCashback()) t.push(['cashback','Cashback 1ª Hab.','fa-hand-holding-dollar']); }catch(e){} return t; }
+  function tabs(){ var t=isAdmin()?[['ctrl','Controle de premiações','fa-people-group'],['fin','Financeiro','fa-file-invoice-dollar']]:[['me','Minhas premiações','fa-trophy']]; try{ if(window.gwaPHPodeFinanceiro&&window.gwaPHPodeFinanceiro()){ var _np=window.gwaPHPendenciasFin?window.gwaPHPendenciasFin():0; t.push(['phfin','1ª Hab. · Financeiro'+(_np?(' ('+_np+')'):''),'fa-id-card']); } else if(window.gwaPHPodeCashback&&window.gwaPHPodeCashback()) t.push(['cashback','Meu cashback 1ª Hab.','fa-hand-holding-dollar']); }catch(e){} return t; }
   function usuarios(){ try{ if(typeof getUsers==='function'){ var g=getUsers(); if(g&&g.length) return g; } }catch(e){} return window._usersCache||[]; }
   function isAdminUser(u){ var r=String((u&&u.role)||'').toLowerCase(); return loginU(u)==='TALIS'||r==='master'||r==='admin'||r==='gestor'||r==='supervisor'; }
   function allowedDepts(){ if(isMaster()) return ['comercial','negociacao']; var pd=(_cfg&&_cfg.permissoesDept&&_cfg.permissoesDept[loginU(curU())])||{}; var a=[]; if(pd.admComercial)a.push('comercial'); if(pd.admNegociacao)a.push('negociacao'); if(!a.length)a.push(userDept(curU())); return a; }
   function render(){ ensure(); var head=document.getElementById('gwaPremHead'),body=document.getElementById('gwaPremBody'); if(!head||!body) return;
     head.innerHTML='<div style="display:flex;align-items:center;gap:12px"><img src="https://drive.google.com/thumbnail?id=1zLVXzu-yEsS8dwlD1UzRYAEWrEyzPgrZ&sz=w240" style="height:40px;width:auto;max-width:120px;object-fit:contain;background:#fff;padding:4px 6px;border-radius:8px"><div><div style="font-size:17px;font-weight:800">Premiações GWA</div><div style="font-size:11px;color:'+Co.mut+';text-transform:uppercase;letter-spacing:1px">Metas diárias e semanais</div></div></div>'+
       '<div class="gwaTabs" style="display:flex;gap:7px;flex-wrap:wrap">'+tabs().map(function(t){var on=_view===t[0]; return '<button onclick="__gwaPremView(&#39;'+t[0]+'&#39;)" style="padding:8px 14px;border-radius:10px;border:1px solid '+(on?'transparent':Co.line)+';background:'+(on?Co.gradO:Co.card2)+';color:#fff;font-size:13px;font-weight:600;cursor:pointer"><i class="fas '+t[2]+'"></i> '+t[1]+'</button>';}).join('')+'<button onclick="__gwaPremClose()" style="width:38px;height:38px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:'+Co.sub+';cursor:pointer"><i class="fas fa-times"></i></button></div>';
+    if((_view==='phconf'||_view==='cashback') && window.gwaPHPodeFinanceiro && window.gwaPHPodeFinanceiro()){ var _ps=_view==='phconf'?'conf':'emitir'; _view='phfin'; if(window.__gwaPHPassoSet) window.__gwaPHPassoSet(_ps); render(); return; }
+    if(_view==='phfin'){ if(window.gwaPHRenderFinanceiro&&window.gwaPHPodeFinanceiro&&window.gwaPHPodeFinanceiro()){ window.gwaPHRenderFinanceiro(body); return; } _view=isAdmin()?'ctrl':'me'; }
     if(_view==='phconf'){ if(window.gwaPHRenderConfirmar&&window.gwaPHPodeConfirmar&&window.gwaPHPodeConfirmar()){ window.gwaPHRenderConfirmar(body); return; } _view=isAdmin()?'ctrl':'me'; }
     if(_view==='cashback'){ if(window.gwaPHRenderCashback&&window.gwaPHPodeCashback&&window.gwaPHPodeCashback()){ window.gwaPHRenderCashback(body); return; } _view=isAdmin()?'ctrl':'me'; }
     try{ body.innerHTML=(_view==='fin'&&isAdmin())?viewFin():((_view==='ctrl'&&isAdmin())?viewCtrl():viewMe()); }catch(e){ body.innerHTML='<div style="color:'+Co.red+';padding:20px">Erro: '+esc(e&&e.message||e)+'</div>'; } }
@@ -23148,7 +23152,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function situacaoCashback(v){
     var s=statusDe(v);
     if(s==='rejeitada') return ['não gera',Co.mut];
-    if(!noPeriodo(v)) return ['fora do período',Co.mut];
+    if(!noPeriodo(v)) return ['não gera · venda antes de '+br((_cfg||CFG_PADRAO).inicio),Co.mut];
     if(s==='aguardando') return [money(valorRegra(v))+' após confirmação',Co.amarelo];
     if(s==='estornada'){ if(ehDebito(v)) return [(pedidoDoDebito(v.id)?'descontado':'a descontar')+' '+money(valorCashback(v)),Co.roxo]; return ['cancelado (estorno)',Co.mut]; }
     var p=pedidoDaVenda(v.id);
@@ -23334,7 +23338,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function cards(arr){ return '<div class="gwaPhCards" style="display:flex;gap:12px;flex-wrap:wrap">'+arr.join('')+'</div>'; }
   function chip(t,cor,ic){ return '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:'+cor+'22;color:'+cor+';border:1px solid '+cor+'55;white-space:nowrap">'+(ic?'<i class="fas '+ic+'"></i> ':'')+t+'</span>'; }
   function chipVenda(v){ var s=ST[statusDe(v)]; return chip(s[0],s[1],s[2]); }
-  function chipPedido(p){ return {solicitada:chip('Solicitado · aguardando pagamento',Co.amarelo,'fa-hourglass-half'),rejeitada:chip('Rejeitado',Co.red,'fa-xmark'),paga:chip('Pago',Co.green,'fa-circle-check')}[p.status]||''; }
+  function chipPedido(p){ return {solicitada:chip('Emitido · aguardando pagamento',Co.amarelo,'fa-hourglass-half'),rejeitada:chip('Rejeitado',Co.red,'fa-xmark'),paga:chip('Pago',Co.green,'fa-circle-check')}[p.status]||''; }
   function btn(t,on,tipo,tit,off){
     var st=tipo==='ghost'?('background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.sub):
       (tipo==='ok'?('background:rgba(63,174,90,.14);border:1px solid rgba(63,174,90,.5);color:#7fd694'):
@@ -23442,14 +23446,14 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function autoAtualiza(){
     if(_timer) clearInterval(_timer);
     _timer=setInterval(function(){
-      var vivo=ativo(_alvo,'painel')||ativo(_cfAlvo,'conf')||ativo(_cbAlvo,'cb');
+      var vivo=ativo(_alvo,'painel')||ativo(_cfAlvo,'conf')||ativo(_cbAlvo,'cb')||ativo(_pgAlvo,'pag');
       if(!vivo){ clearInterval(_timer); _timer=null; return; }
       if(document.hidden || document.getElementById('gwaPhJan')) return;
       var at=document.activeElement; if(at && /INPUT|SELECT|TEXTAREA/.test(at.tagName)) return;
       carregar(true).then(redesenhaTudo);
     },30000);
   }
-  function redesenhaTudo(){ desenhar(); desenharConf(); desenharCb(); }
+  function redesenhaTudo(){ desenhar(); desenharConf(); desenharCb(); try{ desenharPagar(); desenharStepper(); }catch(e){} }
   window.gwaPHRender=function(body){
     _alvo=body; body.innerHTML=carregandoHtml('painel');
     carregar(true).then(function(){ if(_alvo===body) desenhar(); autoAtualiza(); });
@@ -23518,7 +23522,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
             '<li>Lance em <b>Vendas › Lançar</b> com Produto inicial <b>Primeira Habilitação</b> e informe o <b>repasse da autoescola</b>.</li>'+
             '<li>A venda aparece aqui e vai para o <b>Financeiro</b>.</li>'+
             '<li>Confirmada: o líquido entra no seu faturamento e nas suas metas e gera '+money(valorRegra({dataVenda:hoje()}))+' de cashback no mês da venda.</li>'+
-            '<li>No fechamento do mês, a <b>administração</b> solicita o pagamento do cashback. Você acompanha em Premiações › Cashback 1ª Hab.</li></ol></div>'+
+            '<li>No fechamento do mês, o <b>Financeiro</b> emite e paga o cashback. Você acompanha em Premiações › Meu cashback 1ª Hab.</li></ol></div>'+
         '<div style="background:linear-gradient(135deg,rgba(63,174,90,.16),rgba(63,174,90,.04));border:1px solid rgba(63,174,90,.4);border-radius:18px;padding:20px">'+
           '<div style="font-size:12px;color:#9fe0ae;font-weight:800;letter-spacing:1px;text-transform:uppercase">Meu cashback acumulado</div>'+
           '<div style="font-size:32px;font-weight:900;color:#fff;margin:6px 0 4px">'+money(acum)+'</div>'+
@@ -23568,14 +23572,14 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     if(!ativo(_cfAlvo,'conf')){ _cfAlvo=null; return; }
     if(!ehFinanceiro()){ _cfAlvo.innerHTML=semAcesso('A confirmação das vendas é feita pelo Financeiro. O Master libera quem confirma aqui mesmo, em <b style="color:'+Co.orange+'">Quem confirma as vendas</b>.'); return; }
     var h; try{ h=viewConf(); }catch(e){ h='<div style="color:'+Co.red+';padding:20px">Erro: '+esc(e&&e.message||e)+'</div>'; }
-    _cfAlvo.innerHTML='<div data-phv="conf" style="max-width:1280px;margin:0 auto">'+cabecalho('fa-file-circle-check','Premiações · Primeira Habilitação','Confirmar vendas','Confira se o pagamento entrou na conta da GWA. Só depois da confirmação o líquido entra no faturamento e o cashback é gerado.')+h+'</div>';
+    _cfAlvo.innerHTML='<div data-phv="conf" style="max-width:1280px;margin:0 auto">'+(emFin(_cfAlvo)?'':cabecalho('fa-file-circle-check','Premiações · Primeira Habilitação','Confirmar vendas','Confira se o pagamento entrou na conta da GWA. Só depois da confirmação o líquido entra no faturamento e o cashback é gerado.'))+bannerPlanilha()+h+'</div>';
   }
   function viewConf(){
     var vs=filtrar(_raw,_fConf).sort(function(a,b){ var o={aguardando:0,rejeitada:1,confirmada:2,estornada:3}; return (o[statusDe(a)]-o[statusDe(b)])||String(a.dataVenda).localeCompare(String(b.dataVenda))||(a.ts||0)-(b.ts||0); });
     var nAgu=_raw.filter(function(v){ return statusDe(v)==='aguardando'; }).length, semSt=Object.assign({},_fConf,{st:''});
     var linhas=vs.map(function(v){
       var f=_fin[v.id]||{}, s=statusDe(v), val='', rp=repasseDe(v);
-      if(s==='confirmada') val='Confirmada por <b>'+esc(f.confirmadaPorNome||f.confirmadaPor)+'</b><br>'+quando(f.confirmadaEm);
+      if(s==='confirmada') val='Confirmada por <b>'+esc(f.confirmadaPorNome||f.confirmadaPor)+'</b><br>'+quando(f.confirmadaEm)+(f.planilhaEm&&f.planilhaEm>=(f.atualizadoEm||0)?'<div style="color:'+Co.green+'"><i class="fas fa-table"></i> na planilha</div>':'<div style="color:'+Co.amarelo+'"><i class="fas fa-table"></i> falta enviar à planilha</div>');
       else if(s==='rejeitada') val='Rejeitada por <b>'+esc(f.rejeitadaPorNome||f.rejeitadaPor)+'</b><br>'+quando(f.rejeitadaEm)+'<div style="color:#ff9d8c">'+esc(f.motivoRejeicao||'')+'</div>';
       else if(s==='estornada') val='Estornada por <b>'+esc(f.estornadaPorNome||f.estornadaPor)+'</b><br>'+quando(f.estornadaEm)+'<div style="color:'+Co.roxo+'">'+esc(f.motivoEstorno||'')+'</div>';
       else val=f.pendencia?('Mantida pendente por <b>'+esc(f.pendencia.porNome)+'</b><br>'+quando(f.pendencia.em)+(f.pendencia.obs?'<div style="color:'+Co.amarelo+'">'+esc(f.pendencia.obs)+'</div>':'')):(f.hist&&f.hist.length?'<span style="color:'+Co.amarelo+'">corrigida pelo consultor · reanalisar</span>':'<span style="color:'+Co.mut+'">ainda não analisada</span>');
@@ -23588,7 +23592,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
         td(esc(v.cliente)+'<div style="font-size:11px;color:'+Co.mut+'">'+esc(cpfFmt(v.cpf))+'</div>','white-space:nowrap'),
         td(br(v.dataVenda)+'<div style="font-size:11px;color:'+Co.mut+'">'+esc(FORMAS[v.forma]||v.forma||'')+'</div>','white-space:nowrap'),
         td(money(totalDe(v)),'white-space:nowrap'),td(rp==null?'<span style="color:'+Co.amarelo+'">não informado</span>':money(rp),'white-space:nowrap;color:'+Co.blue),td('<b>'+money(liquidoDe(v))+'</b>','white-space:nowrap;color:'+Co.green),
-        td(noPeriodo(v)&&s!=='rejeitada'?money(s==='aguardando'?valorRegra(v):valorCashback(v)):'—','white-space:nowrap;color:'+Co.orangeL),
+        td(noPeriodo(v)&&s!=='rejeitada'?money(s==='aguardando'?valorRegra(v):valorCashback(v)):(s==='rejeitada'?'—':'<span style="color:'+Co.mut+';font-size:11.5px" title="O cashback vale para vendas a partir de '+br((_cfg||CFG_PADRAO).inicio)+'">não gera<br>(venda antes de '+br((_cfg||CFG_PADRAO).inicio)+')</span>'),'white-space:nowrap;color:'+Co.orangeL),
         td(chipVenda(v)),td(val,'font-size:12px;line-height:1.5;min-width:170px'),td('<div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px">'+ac+'</div>','min-width:200px')]); }).join('');
     return (nAgu?nota('<b style="color:'+Co.amarelo+'"><i class="fas fa-bell"></i> '+nAgu+' venda(s) aguardando confirmação financeira.</b>',Co.amarelo):'')+
       barraFiltros(_fConf,'__gwaPHFC',true)+
@@ -23623,7 +23627,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       var atual=await get('ph_fin',id); if(atual) _fin[id]=atual;
       var base=Object.assign({id:id,venda:id,consultor:v.consultor,mesRef:mesRef(v),status:'aguardando',hist:[]},_fin[id]||{});
       var o=f(base,v); if(!o) return;
-      if(await put('ph_fin',o)){ _fin[id]=o; } else alert('Não consegui salvar.');
+      if(await put('ph_fin',o)){ _fin[id]=o; try{ if(o.status==='confirmada'||o.status==='estornada'||o.status==='rejeitada') await planilhaSync(v); }catch(e){} } else alert('Não consegui salvar.');
     } finally { delete _travas[id]; redesenhaTudo(); }
   }
   window.__gwaPHFinConfirmar=function(id){ return acaoFin(id,function(f,v){
@@ -23671,8 +23675,8 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     if(!ativo(_cbAlvo,'cb')){ _cbAlvo=null; return; }
     if(!podeCashback()){ _cbAlvo.innerHTML=semAcesso('O cashback da Primeira Habilitação é do departamento de Negociação.'); return; }
     var h; try{ h=verTudo()?viewCbAdmin():viewCbConsultor(); }catch(e){ h='<div style="color:'+Co.red+';padding:20px">Erro: '+esc(e&&e.message||e)+'</div>'; }
-    _cbAlvo.innerHTML='<div data-phv="cb" style="max-width:1240px;margin:0 auto">'+cabecalho('fa-hand-holding-dollar','Premiações · Primeira Habilitação','Cashback — fechamento mensal',
-      money(valorRegra({dataVenda:hoje()}))+' por venda confirmada pelo Financeiro (a partir de '+br((_cfg||CFG_PADRAO).inicio)+'). O valor fica no <b style="color:#fff">mês da venda</b> e só pode ser solicitado pela administração a partir do dia 1 do mês seguinte.')+h+'</div>';
+    _cbAlvo.innerHTML='<div data-phv="cb" style="max-width:1240px;margin:0 auto">'+(emFin(_cbAlvo)?nota(money(valorRegra({dataVenda:hoje()}))+' por venda confirmada pelo Financeiro (vendas a partir de '+br((_cfg||CFG_PADRAO).inicio)+'). O valor fica no <b style="color:#fff">mês da venda</b> e pode ser emitido a partir do dia 1 do mês seguinte. Depois de emitir, vá ao passo <b style="color:#fff">3 · Pagamento</b> para gerar o PDF.',Co.blue):cabecalho('fa-hand-holding-dollar','Premiações · Primeira Habilitação','Cashback — fechamento mensal',
+      money(valorRegra({dataVenda:hoje()}))+' por venda confirmada pelo Financeiro (a partir de '+br((_cfg||CFG_PADRAO).inicio)+'). O valor fica no <b style="color:#fff">mês da venda</b> e é emitido para pagamento pelo Financeiro a partir do dia 1 do mês seguinte.'))+h+'</div>';
   }
   function mesesComVenda(){ var m={}; _raw.forEach(function(v){ var x=mesRef(v); if(x) m[x]=1; }); _pedidos.forEach(function(p){ if(p.mesRef) m[p.mesRef]=1; }); m[mesAtual()]=1; return Object.keys(m).sort().reverse(); }
   /* situacao de um consultor num mes */
@@ -23688,9 +23692,9 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var st;
     if(!mesFechado(m)) st=['Acumulando · libera em '+br(liberaEm(m)),Co.mut];
     else if(disp.length && !(r2(bruto-desc)>0)) st=['Coberto pelo desconto de estorno',Co.roxo];
-    else if(disp.length && !ativos.length) st=['Pronto para solicitar',Co.green];
-    else if(disp.length) st=['Complemento a solicitar',Co.green];
-    else if(ativos.some(function(p){ return p.status==='solicitada'; })) st=['Solicitado · aguardando pagamento',Co.amarelo];
+    else if(disp.length && !ativos.length) st=['Pronto para emitir',Co.green];
+    else if(disp.length) st=['Complemento a emitir',Co.green];
+    else if(ativos.some(function(p){ return p.status==='solicitada'; })) st=['Emitido · aguardando pagamento',Co.amarelo];
     else if(ativos.length) st=['Pago',Co.blue];
     else st=[eleg.length?'—':'Sem cashback',Co.mut];
     var ult=ps.slice().sort(function(a,b){ return (b.solicitadoEm||0)-(a.solicitadoEm||0); });
@@ -23707,7 +23711,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       (mesFechado(_cbMes)?chip('Mês fechado · solicitação liberada',Co.green,'fa-lock-open'):chip('Mês em andamento · solicitação a partir de '+br(liberaEm(_cbMes)),Co.amarelo,'fa-lock'))+'</div>';
   }
   function viewCbAdmin(){
-    var podeSol=gestorNeg(), m=null, h=seletorMes(); m=_cbMes;
+    var podeSol=gestorNeg()||ehFinanceiro(), m=null, h=seletorMes(); m=_cbMes;
     var Ls={}; consultoresNeg().forEach(function(u){ Ls[loginU(u)]=1; }); _raw.forEach(function(v){ if(mesRef(v)===m) Ls[String(v.consultor||'').toUpperCase()]=1; }); _pedidos.forEach(function(p){ if(p.mesRef===m) Ls[String(p.consultor||'').toUpperCase()]=1; });
     var F=Object.keys(Ls).map(function(L){ return fechamento(L,m); }).filter(function(x){ return x.vendas.length||x.pedidos.length; }).sort(function(a,b){ return b.acumulado-a.acumulado||nomeDe(a.L).localeCompare(nomeDe(b.L)); });
     function soma(f){ return r2(F.reduce(function(a,x){ return a+(Number(f(x))||0); },0)); }
@@ -23720,18 +23724,18 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       card('Pago',money(soma(function(x){ return x.pago; })),'já recebido',Co.blue,'fa-circle-check')]);
     var aguMes=soma(function(x){ return x.agu; });
     if(aguMes) h+=nota('<b style="color:'+Co.amarelo+'">'+aguMes+' venda(s) deste mês ainda aguardam o Financeiro.</b> Quando forem confirmadas, o cashback entra neste mesmo mês e aparece como complemento a solicitar.'+(ehFinanceiro()?' '+btn('Ir para Confirmar vendas','__gwaPremView(&#39;phconf&#39;)','aviso'):''),Co.amarelo);
-    var acaoTodos=podeSol?btn('<i class="fas fa-paper-plane"></i> Solicitar pagamento de todos os elegíveis'+(fechado&&prontos.length?(' ('+money(soma(function(x){ return x.disp.length&&x.aSolicitar>0?x.aSolicitar:0; }))+')'):''),'__gwaPHSolicitarTodos()','',fechado?'':'Liberado a partir de '+br(liberaEm(m)),!fechado||!prontos.length):'';
+    var acaoTodos=podeSol?btn('<i class="fas fa-paper-plane"></i> Emitir cashback de todos para pagamento'+(fechado&&prontos.length?(' ('+money(soma(function(x){ return x.disp.length&&x.aSolicitar>0?x.aSolicitar:0; }))+')'):''),'__gwaPHSolicitarTodos()','',fechado?'':'Liberado a partir de '+br(liberaEm(m)),!fechado||!prontos.length):'';
     var linhas=F.map(function(x){
       var ac='';
       if(podeSol){ var ok=fechado&&x.disp.length&&x.aSolicitar>0;
-        ac=btn('<i class="fas fa-paper-plane"></i> Solicitar '+(x.aSolicitar>0?money(x.aSolicitar):''),'__gwaPHSolicitar('+q(x.L)+')','',!fechado?('Liberado a partir de '+br(liberaEm(m))):(x.aSolicitar<=0&&x.disp.length?'Desconto de estorno maior que o valor do mês':''),!ok); }
+        ac=btn('<i class="fas fa-paper-plane"></i> Emitir '+(x.aSolicitar>0?money(x.aSolicitar):''),'__gwaPHSolicitar('+q(x.L)+')','',!fechado?('Liberado a partir de '+br(liberaEm(m))):(x.aSolicitar<=0&&x.disp.length?'Desconto de estorno maior que o valor do mês':''),!ok); }
       return tr([td('<b style="color:#fff">'+esc(nomeDe(x.L))+'</b>','white-space:nowrap'),td(x.conf+(x.agu?' <span style="color:'+Co.amarelo+';font-size:11px">(+'+x.agu+' aguardando)</span>':''),'white-space:nowrap'),
         td(money(x.acumulado),'white-space:nowrap;color:'+Co.orangeL+';font-weight:800'),td(mesNome(m),'white-space:nowrap'),
         td('<span style="color:'+x.status[1]+';font-weight:800">'+x.status[0]+'</span>'+(x.desconto?'<div style="font-size:11px;color:'+Co.roxo+'">− '+money(x.desconto)+' de estorno a descontar</div>':''),'min-width:170px'),
         td(money(x.solicitado),'white-space:nowrap;color:'+Co.amarelo),td(money(x.pago),'white-space:nowrap;color:'+Co.blue),
         td(soData(x.dataSol),'white-space:nowrap'),td(soData(x.dataPag),'white-space:nowrap'),td(ac,'white-space:nowrap')]); }).join('');
     h+=sec('Consolidado por consultor','fa-users',F.length?tabela(['Consultor','Confirmadas no mês','Cashback acumulado','Mês de referência','Status da premiação','Valor solicitado','Valor pago','Solicitado em','Pago em',podeSol?'Ação':''],linhas,1180):vazio('Nenhuma venda de Primeira Habilitação em '+mesNome(m)+'.'),acaoTodos);
-    if(!podeSol) h+='<div style="font-size:12px;color:'+Co.mut+';margin-top:8px">A solicitação é feita pelo ADM da Negociação ou pelo Master.</div>';
+    if(!podeSol) h+='<div style="font-size:12px;color:'+Co.mut+';margin-top:8px">A emissão é feita pelo Financeiro, pelo ADM da Negociação ou pelo Master.</div>';
     var ps=_pedidos.filter(function(p){ return p.mesRef===m; }).sort(function(a,b){ var o={solicitada:0,paga:1,rejeitada:2}; return (o[a.status]-o[b.status])||((b.solicitadoEm||0)-(a.solicitadoEm||0)); });
     h+=sec('Solicitações e pagamentos de '+mesNome(m),'fa-list-check',ps.length?tabela(['Solicitado em','Consultor','Vendas','Valor','Situação','Ações'],ps.map(function(p){ return linhaPedido(p,true); }).join(''),900):vazio('Nenhuma solicitação para este mês.'));
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:0 18px"><div>'+sec('Ranking do mês (vendas confirmadas)','fa-ranking-star',rankingHtml(_raw.filter(function(v){ return mesRef(v)===m; })))+'</div><div>'+regrasHtml()+'</div></div>';
@@ -23758,10 +23762,10 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       card('Cashback acumulado',money(soma(function(x){ return x.acumulado; })),'desde '+br((_cfg||CFG_PADRAO).inicio),Co.orangeL,'fa-coins'),
       card('Solicitado',money(soma(function(x){ return x.solicitado; })),'aguardando pagamento',Co.amarelo,'fa-hourglass-half'),
       card('Pago',money(soma(function(x){ return x.pago; })),'recebido',Co.green,'fa-circle-check')])+
-      nota('<i class="fas fa-circle-info"></i> Aqui você <b>acompanha</b> o seu cashback. A solicitação do pagamento é feita pela <b>administração da Negociação</b> no fechamento de cada mês (a partir do dia 1 do mês seguinte).',Co.blue);
+      nota('<i class="fas fa-circle-info"></i> Aqui você <b>acompanha</b> o seu cashback. No fechamento de cada mês (a partir do dia 1 do mês seguinte) o <b>Financeiro</b> emite e paga o seu cashback.',Co.blue);
     h+=sec('Meu cashback por mês','fa-calendar-check',F.length?tabela(['Mês de referência','Vendas confirmadas','Cashback acumulado','Status','Valor solicitado','Valor pago','Solicitado em','Pago em'],F.map(function(a){ var x=a[1];
       return tr([td('<b style="color:#fff">'+mesNome(a[0])+'</b>','white-space:nowrap'),td(x.conf+(x.agu?' <span style="color:'+Co.amarelo+';font-size:11px">(+'+x.agu+' aguardando)</span>':''),'white-space:nowrap'),td(money(x.acumulado),'color:'+Co.orangeL+';font-weight:800;white-space:nowrap'),
-        td('<span style="color:'+x.status[1]+';font-weight:800">'+x.status[0].replace('Pronto para solicitar','Aguardando a solicitação da administração').replace('Complemento a solicitar','Complemento aguardando a administração')+'</span>'),td(money(x.solicitado),'white-space:nowrap'),td(money(x.pago),'white-space:nowrap'),td(soData(x.dataSol)),td(soData(x.dataPag))]); }).join(''),900):vazio('Você ainda não tem vendas de Primeira Habilitação.'));
+        td('<span style="color:'+x.status[1]+';font-weight:800">'+x.status[0].replace('Pronto para emitir','Aguardando o Financeiro emitir').replace('Complemento a emitir','Complemento aguardando o Financeiro')+'</span>'),td(money(x.solicitado),'white-space:nowrap'),td(money(x.pago),'white-space:nowrap'),td(soData(x.dataSol)),td(soData(x.dataPag))]); }).join(''),900):vazio('Você ainda não tem vendas de Primeira Habilitação.'));
     var minhasV=_raw.filter(function(v){ return String(v.consultor||'').toUpperCase()===L; }).sort(function(a,b){ return String(b.dataVenda).localeCompare(String(a.dataVenda)); });
     h+=sec('Minhas vendas de Primeira Habilitação','fa-list',minhasV.length?tabela(['Data','Cliente','Total','Repasse','Líquido GWA','Situação','Cashback'],minhasV.map(function(v){ return linhaVenda(v,false,false); }).join(''),860):vazio('Nenhuma venda ainda.'));
     var ps=_pedidos.filter(function(p){ return String(p.consultor||'').toUpperCase()===L; }).sort(function(a,b){ return (b.solicitadoEm||0)-(a.solicitadoEm||0); });
@@ -23781,8 +23785,8 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     _pedidos.push(p); return {ok:true,p:p};
   }
   function podeSolicitarAgora(m){
-    if(!gestorNeg()){ alert('Só o ADM da Negociação ou o Master podem solicitar o pagamento do cashback.'); return false; }
-    if(!mesFechado(m)){ alert('O cashback de '+mesNome(m)+' só pode ser solicitado a partir de '+br(liberaEm(m))+'.'); return false; }
+    if(!gestorNeg() && !ehFinanceiro()){ alert('Só o Financeiro, o ADM da Negociação ou o Master emitem o cashback.'); return false; }
+    if(!mesFechado(m)){ alert('O cashback de '+mesNome(m)+' só pode ser emitido a partir de '+br(liberaEm(m))+'.'); return false; }
     return true;
   }
   window.__gwaPHSolicitar=async function(L){
@@ -23793,9 +23797,9 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       var x=fechamento(L,m);
       if(!x.disp.length){ alert('Não há cashback a solicitar para '+nomeDe(L)+' em '+mesNome(m)+' (já foi solicitado ou não há venda confirmada).'); return; }
       if(!(x.aSolicitar>0)){ alert('O desconto de estorno ('+money(x.desconto)+') é maior que o valor do mês. Nada a solicitar agora.'); return; }
-      if(!confirm('Solicitar o pagamento de '+money(x.aSolicitar)+' para '+nomeDe(L)+'?\n\n'+mesNome(m)+' · '+x.disp.length+' venda(s) confirmada(s)'+(x.desconto?(' · menos '+money(x.desconto)+' de estorno'):''))) return;
+      if(!confirm('Emitir o cashback de '+money(x.aSolicitar)+' para pagamento a '+nomeDe(L)+'?\n\n'+mesNome(m)+' · '+x.disp.length+' venda(s) confirmada(s)'+(x.desconto?(' · menos '+money(x.desconto)+' de estorno'):''))) return;
       var r=await criarPedido(L,m);
-      if(r.ok) toastOk('Solicitação registrada e enviada ao Financeiro.'); else alert('Não consegui registrar ('+r.motivo+').');
+      if(r.ok){ toastOk('Cashback emitido. Gere o PDF no passo 3 · Pagamento.'); if(emFin(_cbAlvo)){ _passo='pagar'; setTimeout(function(){ window.__gwaPHPasso('pagar'); },60); } } else alert('Não consegui registrar ('+r.motivo+').');
     } finally { _pedindo=false; desenharCb(); }
   };
   window.__gwaPHSolicitarTodos=async function(){
@@ -23807,9 +23811,9 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       var F=Object.keys(Ls).map(function(L){ return fechamento(L,m); }).filter(function(x){ return x.disp.length && x.aSolicitar>0; });
       if(!F.length){ alert('Nenhum consultor com cashback a solicitar em '+mesNome(m)+'.'); return; }
       var tot=r2(F.reduce(function(a,x){ return a+x.aSolicitar; },0));
-      if(!confirm('Solicitar o pagamento do cashback de '+mesNome(m)+' para '+F.length+' consultor(es), total '+money(tot)+'?\n\n'+F.map(function(x){ return '• '+nomeDe(x.L)+': '+money(x.aSolicitar); }).join('\n'))) return;
+      if(!confirm('Emitir o cashback de '+mesNome(m)+' para pagamento a '+F.length+' consultor(es), total '+money(tot)+'?\n\n'+F.map(function(x){ return '• '+nomeDe(x.L)+': '+money(x.aSolicitar); }).join('\n'))) return;
       var ok=0; for(var i=0;i<F.length;i++){ var r=await criarPedido(F[i].L,m); if(r.ok) ok++; }
-      toastOk(ok+' solicitação(ões) registrada(s).'); if(ok<F.length) alert((F.length-ok)+' solicitação(ões) não foram registradas. Tente de novo.');
+      toastOk(ok+' cashback(s) emitido(s). Gere o PDF no passo 3 · Pagamento.'); if(ok<F.length) alert((F.length-ok)+' emissão(ões) não foram registradas. Tente de novo.'); if(ok && emFin(_cbAlvo)){ _passo='pagar'; setTimeout(function(){ window.__gwaPHPasso('pagar'); },60); }
     } finally { _pedindo=false; desenharCb(); }
   };
   async function mudarPedido(id,f){
@@ -23819,7 +23823,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       await carregar(true);
       var p=_pedidos.filter(function(x){ return x.id===id; })[0]; if(!p) return;
       var o=f(Object.assign({},p)); if(!o) return;
-      if(await put('ph_cashback',o)){ _pedidos=troca(_pedidos,o); } else alert('Não consegui salvar.');
+      if(await put('ph_cashback',o)){ _pedidos=troca(_pedidos,o); try{ planilhaSyncPedido(o); }catch(e){} } else alert('Não consegui salvar.');
     } finally { delete _travas[id]; desenharCb(); }
   }
   window.__gwaPHPedRejeitar=function(id){ return mudarPedido(id,function(p){
@@ -23864,6 +23868,230 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var o=Object.assign({},CFG_PADRAO,_cfg||{},{valorPorVenda:r2(v),inicio:i,minimoResgate:r2(m),atualizadoPor:meu()});
     hist(o,'regras: '+money(v)+' por venda, a partir de '+br(i)+', mínimo '+money(m)); o.hist=o.hist.slice(-50);
     if(await put('ph_config',o)){ usaCfg(o); desenharCb(); toastOk('Regras salvas.'); } else alert('Não consegui salvar.');
+  };
+
+  /* ================= 02/12/2026 — FLUXO DO FINANCEIRO EM UM LUGAR SO =================
+     Premiacoes › "1ª Hab. · Financeiro" com 3 passos:
+       1 Confirmar vendas  -> o liquido entra no faturamento/meta e vai para a planilha da Negociacao
+       2 Emitir cashback   -> fechamento do mes, por consultor (Financeiro, ADM da Negociacao ou Master)
+       3 Pagamento         -> PDF de pagamento + marcar como pago
+     Planilha: aba VENDAS recebe a venda CONFIRMADA ja pelo liquido (total - repasse; liquido GWA);
+     aba "VENDAS-1HABILITAÇÃO" recebe o controle completo (total, taxa, repasse, liquido, situacao, cashback). */
+  var ABA_PH='VENDAS-1HABILITAÇÃO';
+  var CAB_PH=['ID','Data da venda','Cliente','CPF','Consultor','Serviços','Forma','Parcelas','Valor total','Taxa','Repasse autoescola','Líquido GWA','Situação','Confirmado por','Confirmado em','Mês do cashback','Cashback','Situação do cashback','Atualizado'];
+  function GS(){ return window.gwaVendasGS||null; }
+  function gsPronto(){ var g=GS(); try{ return !!(g&&g.ok()&&g.negId()); }catch(e){ return false; } }
+  function n2(x){ return x==null||x===''?'':String(r2(x)).replace('.',','); }
+  function linhaPlanilha(v){
+    var f=_fin[v.id]||{}, s=statusDe(v), rp=repasseDe(v);
+    return [v.id,v.dataVenda||'',v.cliente||'',cpfFmt(v.cpf),v.consultorNome||nomeDe(v.consultor),(v.servicos||[]).join(' + '),FORMAS[v.forma]||v.forma||'',String(v.parcelas||1),
+      n2(totalDe(v)),n2(taxaDe(v)),rp==null?'':n2(rp),n2(liquidoDe(v)),ST[s][0],f.confirmadaPorNome||'',f.confirmadaEm?quando(f.confirmadaEm):'',
+      mesNome(mesRef(v)),elegivel(v)?n2(valorCashback(v)):'0',situacaoCashback(v)[0],new Date().toLocaleString('pt-BR')];
+  }
+  async function gsJ(url,met,body){ var r=await GS().api(url,met,body); try{ return await r.json(); }catch(e){ return {}; } }
+  function urlAba(sid,faixa){ return 'https://sheets.googleapis.com/v4/spreadsheets/'+sid+'/values/'+encodeURIComponent("'"+ABA_PH+"'!"+faixa); }
+  async function detalheUpsert(v){
+    var sid=GS().negId(), ini=await gsJ(urlAba(sid,'A1:A1'),'GET');
+    if(!(ini.values&&ini.values.length)) await GS().api(urlAba(sid,'A1:S1')+'?valueInputOption=RAW','PUT',{values:[CAB_PH]});
+    var col=await gsJ(urlAba(sid,'A:A'),'GET'), vals=col.values||[], row=-1;
+    for(var i=0;i<vals.length;i++){ if((vals[i][0]||'')===v.id){ row=i+1; break; } }
+    var dados=linhaPlanilha(v);
+    if(row>0) await GS().api(urlAba(sid,'A'+row+':S'+row)+'?valueInputOption=RAW','PUT',{values:[dados]});
+    else await GS().api(urlAba(sid,'A1')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{values:[dados]});
+  }
+  /* manda uma venda para a planilha: confirmada -> aba VENDAS pelo liquido; senao sai da aba VENDAS */
+  async function planilhaSync(v){
+    if(!v || !gsPronto()) return false;
+    try{
+      if(statusDe(v)==='confirmada') await GS().upsert(derivar(v)); else await GS().remover({id:v.id,dept:'negociacao'});
+      await detalheUpsert(v);
+      var f=_fin[v.id];
+      if(f){ var o=Object.assign({},f,{planilhaEm:Date.now()+5}); if(await put('ph_fin',o)) _fin[v.id]=o; }
+      return true;
+    }catch(e){ return false; }
+  }
+  async function planilhaSyncPedido(p){ if(!gsPronto()) return; var ids=(p.vendaIds||[]).concat(p.debitoIds||[]); for(var i=0;i<ids.length;i++){ try{ var v=window.gwaPHRaw(ids[i]); if(v) await detalheUpsert(v); }catch(e){} } }
+  function faltaPlanilha(){ return _raw.filter(function(v){ var f=_fin[v.id]; if(!f) return false; var s=f.status; if(s!=='confirmada'&&s!=='estornada') return false; return !f.planilhaEm || f.planilhaEm<(f.atualizadoEm||0); }); }
+  function bannerPlanilha(){
+    if(!ehFinanceiro() && !gestorNeg()) return '';
+    var falta=faltaPlanilha(), ok=gsPronto(), g=GS();
+    if(!g) return '';
+    if(ok && !falta.length) return '<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:'+Co.green+';margin:0 0 12px"><i class="fas fa-table"></i> Planilha da Negociação conectada: as vendas confirmadas entram sozinhas (aba VENDAS pelo líquido e aba '+esc(ABA_PH)+' com o controle).</div>';
+    return nota('<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b style="color:#fff"><i class="fas fa-table"></i> Planilha da Negociação</b><br>'+
+      (falta.length?('<b style="color:'+Co.amarelo+'">'+falta.length+' venda(s) de 1ª Habilitação ainda não estão na planilha.</b> '):'')+
+      (ok?'Clique para enviar agora.':'Este navegador não está conectado ao Google. Conecte para a venda confirmada entrar na planilha (aba VENDAS, pelo líquido, e aba '+esc(ABA_PH)+').')+'</div>'+
+      btn(ok?'<i class="fas fa-cloud-arrow-up"></i> Enviar para a planilha':'<i class="fab fa-google"></i> Conectar Google e enviar','__gwaPHPlanilha()',ok?'':'aviso')+'</div>',Co.amarelo);
+  }
+  window.__gwaPHPlanilha=function(){
+    var g=GS(); if(!g){ alert('Abra o painel de Vendas uma vez para carregar a ligação com a planilha.'); return; }
+    var envia=async function(){
+      await carregar(true);
+      var lista=faltaPlanilha(), ok=0;
+      if(!lista.length) lista=_raw.filter(function(v){ var s=statusDe(v); return s==='confirmada'||s==='estornada'; });
+      for(var i=0;i<lista.length;i++){ if(await planilhaSync(lista[i])) ok++; }
+      redesenhaTudo(); toastOk(ok+' venda(s) enviada(s) para a planilha da Negociação.');
+      if(ok<lista.length) alert((lista.length-ok)+' venda(s) não foram enviadas. Confira a conexão com o Google e tente de novo.');
+    };
+    if(gsPronto()) envia(); else g.conectar(envia);
+  };
+
+  /* ---------------- PDF de pagamento do cashback ---------------- */
+  function pdfPagamento(ps,titulo){
+    ps=(ps||[]).filter(Boolean); if(!ps.length){ alert('Nenhuma emissão para colocar no PDF.'); return; }
+    var w=window.open('','_blank'); if(!w){ alert('O navegador bloqueou a janela do PDF. Libere pop-ups para a intranet e tente de novo.'); return; }
+    var logo=window.__GWA_LOGO_PRETO||'', meses={}, tot=0, totPago=0;
+    ps.forEach(function(p){ meses[p.mesRef]=1; tot+=Number(p.valor)||0; if(p.status==='paga') totPago+=Number(p.valor)||0; });
+    var mesTxt=Object.keys(meses).sort().map(mesNome).join(', ');
+    var e=function(x){ return esc(x); };
+    var resumo=ps.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td><b>'+e(p.consultorNome||nomeDe(p.consultor))+'</b></td><td>'+e(mesNome(p.mesRef))+'</td><td class="c">'+(p.qtd||(p.vendaIds||[]).length)+'</td><td class="r">'+(p.desconto?('− '+money(p.desconto)):'—')+'</td><td class="r"><b>'+money(p.valor)+'</b></td><td>'+(p.status==='paga'?('<span class="ok">PAGO</span> '+soData(p.pagoEm)+(p.obsPagamento?' · '+e(p.obsPagamento):'')):'<span class="ag">A PAGAR</span>')+'</td></tr>'; }).join('');
+    var detalhe=ps.map(function(p){
+      var vs=(p.vendaIds||[]).map(window.gwaPHRaw).filter(Boolean), ds=(p.debitoIds||[]).map(window.gwaPHRaw).filter(Boolean);
+      return '<div class="bloco"><h3>'+e(p.consultorNome||nomeDe(p.consultor))+' <small>· '+e(mesNome(p.mesRef))+' · emitido em '+soData(p.solicitadoEm)+' por '+e(p.solicitadoPorNome||p.solicitadoPor||'')+'</small></h3>'+
+        '<table><thead><tr><th>Data</th><th>Cliente</th><th>CPF</th><th class="r">Valor total</th><th class="r">Repasse</th><th class="r">Líquido GWA</th><th>Confirmada em</th><th class="r">Cashback</th></tr></thead><tbody>'+
+        vs.map(function(v){ var f=_fin[v.id]||{}; return '<tr><td>'+br(v.dataVenda)+'</td><td>'+e(v.cliente)+'</td><td>'+e(cpfFmt(v.cpf))+'</td><td class="r">'+money(totalDe(v))+'</td><td class="r">'+money(repasseDe(v)||0)+'</td><td class="r">'+money(liquidoDe(v))+'</td><td>'+soData(f.confirmadaEm)+'</td><td class="r">'+money(valorCashback(v))+'</td></tr>'; }).join('')+
+        ds.map(function(v){ return '<tr class="deb"><td>'+br(v.dataVenda)+'</td><td>'+e(v.cliente)+' (estorno)</td><td>'+e(cpfFmt(v.cpf))+'</td><td class="r">'+money(totalDe(v))+'</td><td class="r">—</td><td class="r">—</td><td>—</td><td class="r">− '+money(valorCashback(v))+'</td></tr>'; }).join('')+
+        '<tr class="tot"><td colspan="7">Total a pagar para '+e(p.consultorNome||nomeDe(p.consultor))+'</td><td class="r">'+money(p.valor)+'</td></tr></tbody></table>'+
+        '<div class="ass"><div><span></span>'+e(p.consultorNome||nomeDe(p.consultor))+' — recebi o valor acima</div></div></div>';
+    }).join('');
+    var css='*{box-sizing:border-box}body{font-family:Inter,Segoe UI,Arial,sans-serif;color:#111827;margin:0;padding:28px 34px;font-size:12px}'+
+      '.top{display:flex;align-items:center;gap:18px;border-bottom:3px solid #e07820;padding-bottom:14px;margin-bottom:16px}.top img{height:48px}'+
+      '.top h1{font-size:19px;margin:0}.top p{margin:3px 0 0;color:#4b5563}.kpis{display:flex;gap:10px;margin:0 0 16px}.kpi{flex:1;border:1px solid #e6e9ef;border-radius:10px;padding:10px 12px;background:#f8f9fb}'+
+      '.kpi b{display:block;font-size:17px;margin-top:3px}.kpi span{font-size:10px;color:#6b7280;text-transform:uppercase;letter-spacing:.6px;font-weight:700}'+
+      'h2{font-size:14px;margin:18px 0 8px;color:#c2410c}h3{font-size:13px;margin:0 0 6px}h3 small{font-weight:400;color:#6b7280}'+
+      'table{width:100%;border-collapse:collapse;margin-bottom:6px}th{background:#f4f6f9;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#4b5563;padding:7px 8px;border-bottom:2px solid #e07820}'+
+      'td{padding:6px 8px;border-bottom:1px solid #e6e9ef}.r{text-align:right;white-space:nowrap}.c{text-align:center}.tot td{font-weight:800;background:#fff7ed;border-top:2px solid #e07820}'+
+      '.deb td{color:#7c3aed}.ok{color:#15803d;font-weight:800}.ag{color:#b45309;font-weight:800}'+
+      '.bloco{border:1px solid #e6e9ef;border-radius:10px;padding:12px 14px;margin:0 0 12px;page-break-inside:avoid}'+
+      '.ass{display:flex;justify-content:flex-end;margin-top:22px}.ass div{width:300px;text-align:center;font-size:11px;color:#4b5563}.ass span{display:block;border-top:1px solid #111827;margin-bottom:4px}'+
+      '.assin{display:flex;gap:30px;margin-top:34px}.assin div{flex:1;text-align:center;font-size:11px;color:#4b5563}.assin span{display:block;border-top:1px solid #111827;margin-bottom:4px;height:1px}'+
+      '.rod{margin-top:22px;font-size:10px;color:#9ca3af;text-align:center}@media print{body{padding:0 6mm}.no{display:none}}@page{size:A4;margin:12mm}'+
+      '.no{position:fixed;right:16px;top:12px}.no button{background:#e07820;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer}';
+    var html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+e(titulo||('Pagamento cashback 1a Habilitacao - '+mesTxt))+'</title><style>'+css+'</style></head><body>'+
+      '<div class="no"><button onclick="window.print()">Salvar em PDF / imprimir</button></div>'+
+      '<div class="top">'+(logo?'<img src="'+logo+'">':'')+'<div><h1>Pagamento de cashback — Primeira Habilitação</h1><p>Departamento de Negociação · mês de referência: <b>'+e(mesTxt)+'</b></p><p>Emitido em '+quando(Date.now())+' por '+e(meuNome())+'</p></div></div>'+
+      '<div class="kpis"><div class="kpi"><span>Consultores</span><b>'+ps.length+'</b></div><div class="kpi"><span>Vendas</span><b>'+ps.reduce(function(a,p){ return a+(p.qtd||(p.vendaIds||[]).length); },0)+'</b></div><div class="kpi"><span>Total do relatório</span><b>'+money(tot)+'</b></div><div class="kpi"><span>Já pago</span><b>'+money(totPago)+'</b></div><div class="kpi"><span>A pagar</span><b>'+money(tot-totPago)+'</b></div></div>'+
+      '<h2>Resumo para o Financeiro</h2><table><thead><tr><th>#</th><th>Consultor</th><th>Mês</th><th class="c">Vendas</th><th class="r">Desconto</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>'+resumo+
+      '<tr class="tot"><td colspan="5">Total</td><td class="r">'+money(tot)+'</td><td></td></tr></tbody></table>'+
+      '<h2>Detalhamento por consultor</h2>'+detalhe+
+      '<div class="assin"><div><span></span>Emitido por: '+e(meuNome())+'</div><div><span></span>Financeiro — pagamento realizado em ____/____/______</div><div><span></span>Gestão da Negociação</div></div>'+
+      '<div class="rod">Regra: '+money(valorRegra({dataVenda:hoje()}))+' por venda de Primeira Habilitação confirmada pelo Financeiro, no mês da venda. Intranet GWA Consultoria.</div>'+
+      '<script>setTimeout(function(){ try{ window.print(); }catch(e){} },500);<\/script></body></html>';
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+  window.__gwaPHPdf=function(ids){
+    var lista=String(ids||'').split(',').filter(Boolean).map(function(id){ return _pedidos.filter(function(p){ return p.id===id; })[0]; }).filter(Boolean);
+    pdfPagamento(lista);
+  };
+  window.__gwaPHPdfMes=function(qual){
+    var m=_cbMes, ps=_pedidos.filter(function(p){ return p.mesRef===m && p.status!=='rejeitada' && (qual==='todos' || p.status==='solicitada'); })
+      .sort(function(a,b){ return String(a.consultorNome||a.consultor).localeCompare(String(b.consultorNome||b.consultor)); });
+    if(!ps.length){ alert(qual==='todos'?'Nenhuma emissão em '+mesNome(m)+'.':'Nenhum cashback de '+mesNome(m)+' aguardando pagamento.'); return; }
+    pdfPagamento(ps,'Pagamento cashback 1a Habilitacao - '+mesNome(m));
+  };
+  window.__gwaPHPagarTodos=async function(){
+    if(!ehFinanceiro()){ alert('Só o Financeiro (ou o Master) registra o pagamento.'); return; }
+    var m=_cbMes; await carregar(true);
+    var ps=_pedidos.filter(function(p){ return p.mesRef===m && p.status==='solicitada'; });
+    if(!ps.length){ alert('Nada aguardando pagamento em '+mesNome(m)+'.'); return; }
+    var bloq=ps.filter(function(p){ return (p.vendaIds||[]).some(function(i){ var v=window.gwaPHRaw(i); return !v||statusDe(v)!=='confirmada'; }); });
+    if(bloq.length){ alert('Há emissão com venda que não está mais confirmada ('+bloq.map(function(p){ return p.consultorNome||p.consultor; }).join(', ')+'). Rejeite essa emissão e emita de novo.'); return; }
+    var tot=r2(ps.reduce(function(a,p){ return a+(Number(p.valor)||0); },0));
+    var obs=prompt('Marcar como PAGO o cashback de '+mesNome(m)+' para '+ps.length+' consultor(es), total '+money(tot)+'.\nObservação (opcional, ex.: PIX em 05/12, folha de dezembro):',''); if(obs==null) return;
+    obs=String(obs).trim(); var ok=0;
+    for(var i=0;i<ps.length;i++){ var p=Object.assign({},ps[i]); var now=hist(p,'marcou como pago'+(obs?(' ('+obs+')'):'')); p.status='paga'; p.pagoEm=now; p.pagoPor=meu(); p.pagoPorNome=meuNome(); p.obsPagamento=obs;
+      if(await put('ph_cashback',p)){ _pedidos=troca(_pedidos,p); ok++; planilhaSyncPedido(p); } }
+    toastOk(ok+' pagamento(s) registrado(s).'); redesenhaTudo();
+  };
+
+  /* ---------------- passo 3: pagamento ---------------- */
+  var _pgAlvo=null, _pgFiltro='solicitada';
+  window.__gwaPHPgF=function(v){ _pgFiltro=v; desenharPagar(); };
+  function desenharPagar(){
+    if(!ativo(_pgAlvo,'pag')){ _pgAlvo=null; return; }
+    var h; try{ h=viewPagar(); }catch(e){ h='<div style="color:'+Co.red+';padding:20px">Erro: '+esc(e&&e.message||e)+'</div>'; }
+    _pgAlvo.innerHTML='<div data-phv="pag" style="max-width:1240px;margin:0 auto">'+h+'</div>';
+  }
+  function viewPagar(){
+    var h=seletorMes(), m=_cbMes, fin=ehFinanceiro();
+    var doMes=_pedidos.filter(function(p){ return p.mesRef===m && p.status!=='rejeitada'; });
+    var ag=doMes.filter(function(p){ return p.status==='solicitada'; }), pg=doMes.filter(function(p){ return p.status==='paga'; });
+    var agTodos=_pedidos.filter(function(p){ return p.status==='solicitada'; });
+    function soma(a){ return r2(a.reduce(function(x,p){ return x+(Number(p.valor)||0); },0)); }
+    h+=cards([card('Aguardando pagamento',money(soma(ag)),ag.length+' consultor(es) · '+mesNome(m),Co.amarelo,'fa-hourglass-half'),
+      card('Pago',money(soma(pg)),pg.length+' consultor(es)',Co.green,'fa-circle-check'),
+      card('Total emitido no mês',money(soma(doMes)),doMes.reduce(function(a,p){ return a+(p.qtd||(p.vendaIds||[]).length); },0)+' venda(s)','#fff','fa-file-invoice-dollar'),
+      card('Aguardando (todos os meses)',money(soma(agTodos)),agTodos.length+' emissão(ões)',Co.orangeL,'fa-wallet')]);
+    if(agTodos.length>ag.length) h+=nota('Há cashback de outros meses aguardando pagamento: '+Object.keys(agTodos.reduce(function(o,p){ if(p.mesRef!==m) o[p.mesRef]=1; return o; },{})).map(function(x){ return '<a href="javascript:void(0)" onclick="__gwaPHCbMes(&#39;'+x+'&#39;)" style="color:'+Co.orangeL+';font-weight:800">'+mesNome(x)+'</a>'; }).join(', ')+'.',Co.amarelo);
+    var acoes=btn('<i class="fas fa-file-pdf"></i> PDF de pagamento ('+ag.length+' a pagar)','__gwaPHPdfMes(&#39;pendentes&#39;)','',ag.length?'':'Nada aguardando pagamento',!ag.length)+' '+
+      btn('<i class="fas fa-file-lines"></i> PDF do mês completo','__gwaPHPdfMes(&#39;todos&#39;)','ghost','',!doMes.length)+
+      (fin?' '+btn('<i class="fas fa-money-bill-wave"></i> Marcar todos como pagos','__gwaPHPagarTodos()','ok','',!ag.length):'');
+    var f=_pgFiltro, lista=(f==='solicitada'?ag:(f==='paga'?pg:doMes.concat(_pedidos.filter(function(p){ return p.mesRef===m && p.status==='rejeitada'; }))));
+    var abas='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">'+[['solicitada','Aguardando pagamento ('+ag.length+')'],['paga','Pagos ('+pg.length+')'],['todos','Todos']].map(function(a){ var on=f===a[0];
+      return '<button type="button" onclick="__gwaPHPgF(&#39;'+a[0]+'&#39;)" style="padding:7px 13px;border-radius:999px;border:1px solid '+(on?'transparent':Co.line)+';background:'+(on?Co.gradO:'rgba(255,255,255,.04)')+';color:'+(on?'#fff':Co.sub)+';font-size:12.5px;font-weight:700;cursor:pointer">'+a[1]+'</button>'; }).join('')+'</div>';
+    var linhas=lista.sort(function(a,b){ return String(a.consultorNome||a.consultor).localeCompare(String(b.consultorNome||b.consultor)); }).map(function(p){
+      var ac=btn('<i class="fas fa-file-pdf"></i> PDF','__gwaPHPdf('+q(p.id)+')','ghost','PDF de pagamento só deste consultor');
+      if(fin && p.status==='solicitada') ac+=' '+btn('<i class="fas fa-money-bill-wave"></i> Pago','__gwaPHPedPagar('+q(p.id)+')','ok')+' '+btn('<i class="fas fa-xmark"></i>','__gwaPHPedRejeitar('+q(p.id)+')','perigo','Rejeitar a emissão (as vendas voltam para emitir)');
+      ac+=' '+btn('<i class="fas fa-list"></i>','__gwaPHPedVer('+q(p.id)+')','ghost','Vendas e histórico');
+      return tr([td('<b style="color:#fff">'+esc(p.consultorNome||nomeDe(p.consultor))+'</b>','white-space:nowrap'),td(mesNome(p.mesRef),'white-space:nowrap'),td(p.qtd||(p.vendaIds||[]).length,'text-align:center'),
+        td('<b style="color:#fff">'+money(p.valor)+'</b>'+(p.desconto?'<div style="font-size:11px;color:'+Co.roxo+'">− '+money(p.desconto)+' estorno</div>':''),'white-space:nowrap'),
+        td(soData(p.solicitadoEm)+'<div style="font-size:11px;color:'+Co.mut+'">'+esc(p.solicitadoPorNome||'')+'</div>','white-space:nowrap'),
+        td(chipPedido(p)+(p.pagoEm?'<div style="font-size:11px;color:'+Co.mut+';margin-top:4px">'+soData(p.pagoEm)+' · '+esc(p.pagoPorNome||'')+(p.obsPagamento?' · '+esc(p.obsPagamento):'')+'</div>':'')+(p.status==='rejeitada'&&p.justificativa?'<div style="font-size:11px;color:#ff9d8c;margin-top:4px">'+esc(p.justificativa)+'</div>':'')),
+        td(ac,'white-space:nowrap')]); }).join('');
+    h+=sec('Pagamento do cashback — '+mesNome(m),'fa-money-check-dollar',abas+(lista.length?tabela(['Consultor','Mês','Vendas','Valor','Emitido em','Situação','Ações'],linhas,980):vazio(f==='solicitada'?'Nada aguardando pagamento em '+mesNome(m)+'. Emita o cashback no passo 2.':'Nada aqui.')),acoes);
+    if(!fin) h+='<div style="font-size:12px;color:'+Co.mut+';margin-top:8px">Quem marca como pago é o Financeiro.</div>';
+    return h;
+  }
+
+  /* ---------------- area unica do Financeiro ---------------- */
+  var _finAlvo=null, _passo='conf';
+  function emFin(alvo){ return !!(alvo && alvo.closest && alvo.closest('[data-phfin]')); }
+  function contagens(){
+    var agu=_raw.filter(function(v){ return statusDe(v)==='aguardando'; }).length;
+    var meses={}; _raw.forEach(function(v){ var m=mesRef(v); if(m && mesFechado(m)) meses[m]=1; });
+    var emitir=0, vEmitir=0; Object.keys(meses).forEach(function(m){ var Ls={}; _raw.forEach(function(v){ if(mesRef(v)===m) Ls[String(v.consultor||'').toUpperCase()]=1; });
+      Object.keys(Ls).forEach(function(L){ var x=fechamento(L,m); if(x.disp.length && x.aSolicitar>0){ emitir++; vEmitir+=x.aSolicitar; } }); });
+    var ag=_pedidos.filter(function(p){ return p.status==='solicitada'; });
+    return { agu:agu, emitir:emitir, vEmitir:r2(vEmitir), pagar:ag.length, vPagar:r2(ag.reduce(function(a,p){ return a+(Number(p.valor)||0); },0)) };
+  }
+  function stepperHtml(){
+    var c=contagens();
+    var P=[['conf','1','Confirmar vendas','fa-file-circle-check',c.agu?(c.agu+' aguardando'):'nada pendente',c.agu?Co.amarelo:Co.green,'O líquido entra no faturamento, na meta e na planilha'],
+      ['emitir','2','Emitir cashback','fa-paper-plane',c.emitir?(c.emitir+' consultor(es) · '+money(c.vEmitir)):'nada a emitir',c.emitir?Co.amarelo:Co.green,'Fechamento do mês: gera o valor de cada consultor'],
+      ['pagar','3','Pagamento','fa-money-check-dollar',c.pagar?(c.pagar+' a pagar · '+money(c.vPagar)):'nada a pagar',c.pagar?Co.amarelo:Co.green,'PDF para o Financeiro e marcar como pago']];
+    return '<div id="gwaPhStepper" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:0 0 16px">'+P.map(function(s,i){ var on=_passo===s[0];
+      return '<button type="button" onclick="__gwaPHPasso(&#39;'+s[0]+'&#39;)" style="text-align:left;cursor:pointer;position:relative;border-radius:16px;padding:14px 16px;border:1px solid '+(on?Co.orange:Co.line)+';background:'+(on?'linear-gradient(135deg,rgba(224,120,32,.22),rgba(224,120,32,.06))':Co.card)+';color:'+Co.sub+';display:flex;gap:12px;align-items:flex-start;'+(on?'box-shadow:0 8px 24px rgba(224,120,32,.18)':'')+'">'+
+        '<span style="flex:0 0 auto;width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;background:'+(on?Co.gradO:Co.card2)+';color:#fff;border:1px solid '+(on?'transparent':Co.line)+'">'+s[1]+'</span>'+
+        '<span style="flex:1;min-width:0"><span style="display:block;font-weight:800;font-size:14px;color:#fff"><i class="fas '+s[3]+'" style="color:'+Co.orangeL+';margin-right:6px"></i>'+s[2]+'</span>'+
+        '<span style="display:block;font-size:12px;font-weight:800;color:'+s[5]+';margin-top:3px">'+s[4]+'</span>'+
+        '<span style="display:block;font-size:11.5px;color:'+Co.mut+';margin-top:3px;line-height:1.4">'+s[6]+'</span></span>'+
+        (i<2?'<i class="fas fa-chevron-right" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:'+Co.mut+';font-size:12px"></i>':'')+'</button>'; }).join('')+'</div>';
+  }
+  function desenharStepper(){ var st=document.getElementById('gwaPhStepper'); if(st && _finAlvo && document.body.contains(_finAlvo)) st.outerHTML=stepperHtml(); }
+  window.gwaPHRenderFinanceiro=function(body,passo){
+    if(passo) _passo=passo;
+    _finAlvo=body;
+    body.innerHTML='<div data-phfin="1" style="max-width:1280px;margin:0 auto">'+
+      cabecalho('fa-id-card','Premiações · Negociação','Primeira Habilitação — Financeiro',
+        'Venda lançada → <b style="color:#fff">1</b> Financeiro confirma (líquido entra no faturamento, na meta e na planilha) → mês fecha → <b style="color:#fff">2</b> emitir o cashback → <b style="color:#fff">3</b> PDF e pagamento.')+
+      stepperHtml()+'<div id="gwaPhFinCorpo"></div></div>';
+    var corpo=document.getElementById('gwaPhFinCorpo');
+    if(_passo==='conf'){ if(ehFinanceiro()) window.gwaPHRenderConfirmar(corpo); else { corpo.innerHTML=nota('A confirmação das vendas é feita pelo Financeiro. Você acompanha nos passos 2 e 3.',Co.blue); } }
+    else if(_passo==='emitir') window.gwaPHRenderCashback(corpo);
+    else { _pgAlvo=corpo; corpo.innerHTML=carregandoHtml('pag'); carregar(true).then(function(){ if(_pgAlvo===corpo) desenharPagar(); desenharStepper(); autoAtualiza(); }); }
+    carregar().then(desenharStepper);
+  };
+  window.__gwaPHPassoSet=function(p){ _passo=p; };
+  window.__gwaPHPasso=function(p){ _passo=p; if(_finAlvo && document.body.contains(_finAlvo)) window.gwaPHRenderFinanceiro(_finAlvo); };
+  window.gwaPHPodeFinanceiro=function(){ return !!_vc && (ehFinanceiro()||gestorNeg()); };
+  window.gwaPHPendenciasFin=function(){ try{ var c=contagens(); return (ehFinanceiro()?c.agu+c.pagar:0)+c.emitir; }catch(e){ return 0; } };
+  /* atalhos antigos (painel 1a Hab., avisos) levam para a area nova */
+  window.__gwaPHIrPrem=function(v){
+    if(typeof window.gwaAbrirPremiacoes!=='function') return;
+    var fin=ehFinanceiro()||gestorNeg(), alvo=v, passo=null;
+    if(fin && (v==='phconf'||v==='cashback'||v==='phfin')){ alvo='phfin'; passo=(v==='phconf')?'conf':(v==='cashback'?'emitir':null); }
+    if(passo) _passo=passo;
+    window.gwaAbrirPremiacoes();
+    var n=0; (function tenta(){ n++; if(window.__gwaPremView && document.getElementById('gwaPremBody')){ window.__gwaPremView(alvo); } else if(n<20) setTimeout(tenta,150); })();
   };
 
   /* celular: indicadores em duas colunas */
