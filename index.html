@@ -23696,7 +23696,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     else if(disp.length) st=['Complemento a emitir',Co.green];
     else if(ativos.some(function(p){ return p.status==='solicitada'; })) st=['Emitido · aguardando pagamento',Co.amarelo];
     else if(ativos.length) st=['Pago',Co.blue];
-    else st=[eleg.length?'—':'Sem cashback',Co.mut];
+    else st=[eleg.length?'—':(vs.some(function(v){ return statusDe(v)==='confirmada' && !noPeriodo(v); })?'Sem cashback · venda antes de '+br((_cfg||CFG_PADRAO).inicio):(vs.some(function(v){ return statusDe(v)==='aguardando'; })?'Aguardando o Financeiro confirmar':'Sem cashback')),Co.mut];
     var ult=ps.slice().sort(function(a,b){ return (b.solicitadoEm||0)-(a.solicitadoEm||0); });
     return { L:L, vendas:vs, conf:vs.filter(function(v){ return statusDe(v)==='confirmada'; }).length, agu:vs.filter(function(v){ return statusDe(v)==='aguardando'; }).length,
       eleg:eleg, acumulado:soma(eleg,valorCashback), disp:disp, debitos:debitos, bruto:bruto, desconto:desc, aSolicitar:r2(bruto-desc),
@@ -23734,7 +23734,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
         td('<span style="color:'+x.status[1]+';font-weight:800">'+x.status[0]+'</span>'+(x.desconto?'<div style="font-size:11px;color:'+Co.roxo+'">− '+money(x.desconto)+' de estorno a descontar</div>':''),'min-width:170px'),
         td(money(x.solicitado),'white-space:nowrap;color:'+Co.amarelo),td(money(x.pago),'white-space:nowrap;color:'+Co.blue),
         td(soData(x.dataSol),'white-space:nowrap'),td(soData(x.dataPag),'white-space:nowrap'),td(ac,'white-space:nowrap')]); }).join('');
-    h+=sec('Consolidado por consultor','fa-users',F.length?tabela(['Consultor','Confirmadas no mês','Cashback acumulado','Mês de referência','Status da premiação','Valor solicitado','Valor pago','Solicitado em','Pago em',podeSol?'Ação':''],linhas,1180):vazio('Nenhuma venda de Primeira Habilitação em '+mesNome(m)+'.'),acaoTodos);
+    h+=sec('Consolidado por consultor','fa-users',F.length?tabela(['Consultor','Confirmadas no mês','Cashback acumulado','Mês de referência','Status da premiação','Valor solicitado','Valor pago','Solicitado em','Pago em',podeSol?'Ação':''],linhas,1020):vazio('Nenhuma venda de Primeira Habilitação em '+mesNome(m)+'.'),acaoTodos);
     if(!podeSol) h+='<div style="font-size:12px;color:'+Co.mut+';margin-top:8px">A emissão é feita pelo Financeiro, pelo ADM da Negociação ou pelo Master.</div>';
     var ps=_pedidos.filter(function(p){ return p.mesRef===m; }).sort(function(a,b){ var o={solicitada:0,paga:1,rejeitada:2}; return (o[a.status]-o[b.status])||((b.solicitadoEm||0)-(a.solicitadoEm||0)); });
     h+=sec('Solicitações e pagamentos de '+mesNome(m),'fa-list-check',ps.length?tabela(['Solicitado em','Consultor','Vendas','Valor','Situação','Ações'],ps.map(function(p){ return linhaPedido(p,true); }).join(''),900):vazio('Nenhuma solicitação para este mês.'));
