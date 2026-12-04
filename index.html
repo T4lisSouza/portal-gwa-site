@@ -25184,7 +25184,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
 (function(){
   if(window.__gwaNatal) return; window.__gwaNatal=true;
 
-  var PADRAO={ ativo:false, inicio:'2026-12-01', fim:'2026-12-25', luzes:true, neve:true, papai:true, arvore:true,
+  var PADRAO={ ativo:false, inicio:'2026-12-01', fim:'2026-12-25', luzes:true, neve:true, papai:true, arvore:true, som:true,
     mensagem:'Feliz Natal e um próspero Ano Novo! Obrigado por fazer parte da GWA. 🎄' };
   var _cfg=null, _preview=false;
 
@@ -25271,7 +25271,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     'box-shadow:0 18px 40px rgba(0,0,0,.28);border:2px solid #e11d2a;transform-origin:0 100%;animation:gwaNtBalaoIn .45s cubic-bezier(.2,1.3,.3,1)}'+
   '#gwaNtBalao b{color:#c81e2a;font-size:15px;display:block;margin-bottom:3px}'+
   '#gwaNtBalao .x{position:absolute;right:8px;top:6px;border:0;background:none;color:#9ca3af;font-size:15px;cursor:pointer;padding:2px 5px}'+
-  '#gwaNtBalao .fim{display:block;margin-top:8px;font-size:11px;color:#6b7280;cursor:pointer;text-decoration:underline}'+
+  '#gwaNtBalao .fim,#gwaNtBalao .som{display:inline-block;margin:8px 12px 0 0;font-size:11px;color:#6b7280;cursor:pointer;text-decoration:underline}'+
   '@keyframes gwaNtBalaoIn{from{opacity:0;transform:scale(.6) translateY(10px)}to{opacity:1;transform:none}}'+
   /* arvore na home */
   '.gwaNtArvoreBox{position:absolute;right:34px;bottom:0;width:150px;pointer-events:none;z-index:1}'+
@@ -25404,24 +25404,66 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     '<g class="mao"><path d="M104 112 Q122 104 128 90" stroke="#d81f2a" stroke-width="13" stroke-linecap="round" fill="none"/><path d="M121 97 L133 102" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="130" cy="84" r="8.5" fill="#1f1f1f"/><circle cx="125" cy="80" r="3.5" fill="#1f1f1f"/></g>'+
     '<defs><linearGradient id="gwaNtSomb" x1="0" x2="1"><stop offset="0" stop-color="#000"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000"/></linearGradient></defs>'+
     '</svg>';
+
+  /* ---------------- musica de Natal (Jingle Bells, dominio publico) + "Ho ho ho" ---------------- */
+  var _ctx=null, _tocando=null;
+  function somDesligado(){ return lsGet('gwaNatalSom')==='off'; }
+  function pararSom(){ try{ if(_tocando){ _tocando.forEach(function(n){ try{ n.stop(); }catch(e){} }); _tocando=null; } }catch(e){} try{ speechSynthesis.cancel(); }catch(e){} }
+  function hohoho(){
+    try{ if(!window.speechSynthesis) return; var u=new SpeechSynthesisUtterance('Ho, ho, ho! Feliz Natal!'); u.lang='pt-BR'; u.pitch=0.35; u.rate=0.82; u.volume=0.9;
+      var vs=speechSynthesis.getVoices()||[]; var v=vs.filter(function(x){ return /pt(-|_)BR/i.test(x.lang) && /male|daniel|ricardo|felipe/i.test(x.name); })[0]||vs.filter(function(x){ return /pt(-|_)BR/i.test(x.lang); })[0]; if(v) u.voice=v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){}
+  }
+  function tocar(){
+    if(!ligado() || !cfg().som || !cfg().papai || somDesligado()) return false;
+    try{
+      _ctx=_ctx||new (window.AudioContext||window.webkitAudioContext)();
+      if(_ctx.state!=='running'){ _ctx.resume(); if(_ctx.state!=='running') return false; }
+      pararSom(); hohoho();
+      var c=_ctx, t0=c.currentTime+1.15, nodes=[], master=c.createGain(); master.gain.value=0.16; master.connect(c.destination);
+      var F={C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392.0,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99};
+      var B=0.21;
+      var mel=[['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2]];
+      var t=t0;
+      mel.forEach(function(n){ var f=F[n[0]], dur=n[1]*B;
+        [1,2.01].forEach(function(m,i){ var o=c.createOscillator(), g=c.createGain(); o.type=i?'sine':'triangle'; o.frequency.value=f*m;
+          g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(i?0.25:0.9,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+Math.max(.25,dur*1.6));
+          o.connect(g); g.connect(master); o.start(t); o.stop(t+Math.max(.3,dur*1.7)); nodes.push(o); });
+        t+=dur; });
+      /* guizos */
+      var len=Math.floor(c.sampleRate*0.06), buf=c.createBuffer(1,len,c.sampleRate), dd=buf.getChannelData(0); for(var i=0;i<len;i++) dd[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+      for(var k=0,tb=t0; tb<t; tb+=B,k++){ var sN=c.createBufferSource(); sN.buffer=buf; var hp=c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=6500; var gN=c.createGain(); gN.gain.value=k%2?0.18:0.32;
+        sN.connect(hp); hp.connect(gN); gN.connect(master); sN.start(tb); nodes.push(sN); }
+      master.gain.setValueAtTime(0.16,t); master.gain.linearRampToValueAtTime(0.0001,t+0.8);
+      _tocando=nodes; return true;
+    }catch(e){ return false; }
+  }
+  /* o navegador so deixa tocar som depois de um clique/tecla: tenta na hora, senao no primeiro toque na pagina */
+  function somNaEntrada(){
+    if(window.__gwaNtSomFeito) return;
+    if(tocar()){ window.__gwaNtSomFeito=true; return; }
+    var f=function(){ if(window.__gwaNtSomFeito) return; window.__gwaNtSomFeito=true; ['pointerdown','keydown','touchstart'].forEach(function(ev){ removeEventListener(ev,f,true); }); setTimeout(tocar,30); };
+    ['pointerdown','keydown','touchstart'].forEach(function(ev){ addEventListener(ev,f,true); });
+  }
   function papaiLiga(){
     if(document.getElementById('gwaNtPapai')) return;
-    if(lsGet('gwaNatalPapaiOff')===hoje()) return;
+    if(window.__gwaNtPapaiOff) return;
     var d=document.createElement('div'); d.id='gwaNtPapai'; d.title='Ho ho ho!'; d.innerHTML=PAPAI;
-    d.onclick=function(){ balao(true); };
+    d.onclick=function(){ balao(true); tocar(); };
     document.body.appendChild(d);
-    if(lsGet('gwaNatalBalao')!==hoje()+'|'+meu()){ setTimeout(function(){ balao(false); },2200); }
+    setTimeout(function(){ balao(false); },1800);
+    somNaEntrada();
   }
   function balao(clique){
     var b=document.getElementById('gwaNtBalao'); if(b){ b.remove(); if(clique) return; }
-    lsSet('gwaNatalBalao',hoje()+'|'+meu());
     var c=cfg(), n=primeiroNome(), dn=diasNatal();
     var conta=dn===0?'Hoje é Natal! 🎁':(dn===1?'Amanhã é Natal! 🎁':(dn<=31?'Faltam '+dn+' dias para o Natal 🎄':''));
     b=document.createElement('div'); b.id='gwaNtBalao';
     b.innerHTML='<button class="x" title="Fechar">×</button><b>Ho ho ho'+(n?', '+esc(n):'')+'!</b>'+esc(c.mensagem||PADRAO.mensagem)+(conta?'<div style="margin-top:6px;font-weight:700;color:#166534">'+conta+'</div>':'')+
-      '<span class="fim">Esconder o Papai Noel hoje</span>';
+      '<span class="fim">Esconder o Papai Noel</span>'+(cfg().som?'<span class="som">'+(somDesligado()?'🔈 Ligar a música':'🔇 Sem música')+'</span>':'');
     b.querySelector('.x').onclick=function(e){ e.stopPropagation(); b.remove(); };
-    b.querySelector('.fim').onclick=function(e){ e.stopPropagation(); lsSet('gwaNatalPapaiOff',hoje()); b.remove(); var p=document.getElementById('gwaNtPapai'); if(p){ p.classList.add('sai'); setTimeout(function(){ p.remove(); },400); } };
+    var bs=b.querySelector('.som'); if(bs) bs.onclick=function(e){ e.stopPropagation(); var off=!somDesligado(); lsSet('gwaNatalSom',off?'off':'on'); if(off) pararSom(); else tocar(); bs.textContent=off?'🔈 Ligar a música':'🔇 Sem música'; };
+    b.querySelector('.fim').onclick=function(e){ e.stopPropagation(); window.__gwaNtPapaiOff=true; pararSom(); b.remove(); var p=document.getElementById('gwaNtPapai'); if(p){ p.classList.add('sai'); setTimeout(function(){ p.remove(); },400); } };
     document.body.appendChild(b);
     clearTimeout(balao._t); balao._t=setTimeout(function(){ if(b.parentNode) b.remove(); },clique?14000:9000);
   }
@@ -25505,10 +25547,10 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       '<div id="gwaNtSt">'+chipSit(c)+'</div>'+
       '<div class="lin"><div><b>Decoração de Natal ligada</b><small>Desligue a qualquer momento. Fora das datas abaixo ela não aparece.</small></div><label class="sw"><input type="checkbox" id="gwaNtOn"'+(c.ativo?' checked':'')+'><span></span></label></div>'+
       '<div class="gr"><label class="cp">Começa em<input type="date" id="gwaNtIni" value="'+esc(c.inicio)+'"></label><label class="cp">Último dia (no dia seguinte sai sozinha)<input type="date" id="gwaNtFim" value="'+esc(c.fim)+'"></label></div>'+
-      '<label class="cp" style="margin-bottom:4px">O que aparece</label><div class="ops">'+op('luzes','💡','Cordão de pisca-pisca')+op('neve','❄️','Neve caindo')+op('papai','🎅','Papai Noel no canto')+op('arvore','🎄','Árvore e contagem na home')+'</div>'+
+      '<label class="cp" style="margin-bottom:4px">O que aparece</label><div class="ops">'+op('luzes','💡','Cordão de pisca-pisca')+op('neve','❄️','Neve caindo')+op('papai','🎅','Papai Noel no canto')+op('arvore','🎄','Árvore e contagem na home')+op('som','🎵','Música e "Ho ho ho" ao entrar')+'</div>'+
       '<label class="cp">Mensagem do Papai Noel<textarea id="gwaNtMsg" maxlength="220">'+esc(c.mensagem)+'</textarea></label>'+
       '<div class="ac"><button class="bt gh" id="gwaNtPrev">👀 Ver agora só para mim</button><button class="bt pr" id="gwaNtSalvar">Salvar para todos</button></div>'+
-      '<div class="hi">Cada pessoa pode esconder o Papai Noel no próprio dia clicando nele. Quem usa "reduzir movimento" no computador vê a decoração parada.'+
+      '<div class="hi">O Papai Noel volta toda vez que a pessoa entra ou aperta F5; cada um pode esconder ou tirar a música no balão. Quem usa "reduzir movimento" no computador vê a decoração parada.'+
       ((c.atualizadoPorNome)?'<br>Última alteração: '+esc(c.atualizadoPorNome)+' em '+new Date(c.atualizadoEm).toLocaleString('pt-BR')+'.':'')+'</div>'+
       '</div></div>';
     document.body.appendChild(o);
@@ -25537,6 +25579,241 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   }
   window.gwaNatal={ situacao:function(){ return situacao(); }, aplicar:aplicar, cfg:cfg };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',iniciar); else iniciar();
+})();
+
+</script>
+<script>
+/* ===== INTRANET GWA :: DESTAQUES — SERVIDOR MANDA, SEM DUPLICADOS (04/12/2026) =====
+   Problema: cada navegador guardava uma copia dos destaques e, ao salvar, juntava tudo de volta.
+   Quem foi removido voltava (Maressa, Rafaela), itens apareciam duplicados e havia DOIS registros
+   "ancora" na API. Agora:
+   - um unico registro ancora (o mais completo); os outros sao aposentados;
+   - remocoes ficam gravadas no servidor (campo "removidos"), valem para todos os navegadores;
+   - o que existe so no navegador e descartado, exceto o que foi adicionado agora e ainda nao subiu;
+   - repetidos (mesma pessoa/departamento/posicao, mesmo reconhecimento) sao unificados;
+   - botao Adicionar travado enquanto salva (antes, um erro de tempo fazia a pessoa clicar de novo);
+   - Reconhecimento da Equipe com fotos em formato retrato/grupo, sem cortar em bolinha. */
+(function(){
+  if(window.__gwaDestqFix) return; window.__gwaDestqFix=true;
+  var TIPO='__destaques_config__', TIPO_OLD='__destaques_antigo__';
+  var SRV=null, ANCORA=null, _novos={}, _salvando=false;
+  function H(){ return {'X-MC-Token':(typeof API_TOKEN!=='undefined'?API_TOKEN:''),'Content-Type':'application/json'}; }
+  function base(){ return (typeof API_URL!=='undefined')?API_URL:''; }
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function norm(s){ return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
+  function fotoK(f){ f=String(f||''); return f.length+':'+f.slice(-24); }
+  function chave(tipo,x){
+    if(!x) return '';
+    if(tipo==='ranking') return norm(x.nome)+'|'+norm(x.dept)+'|'+norm(x.pts);
+    if(tipo==='premiados') return norm(x.nome)+'|'+norm(x.conquista);
+    if(tipo==='staff') return norm(x.texto)+'|'+(x.foto?fotoK(x.foto):norm(x.subtitulo));
+    if(tipo==='historico') return norm(x.nome)+'|'+norm(x.dept);
+    return String(x.id);
+  }
+  /* id criado por admAddDestaque = Date.now() em base36 + 4 letras: da para saber se e recente */
+  function recente(x){ var id=String(x&&x.id||''); if(_novos[id]) return true; if(id.length<9) return false; var t=parseInt(id.slice(0,id.length-4),36); return isFinite(t) && Math.abs(Date.now()-t)<15*60*1000; }
+  function removidosDe(a){ return Object.assign({},(a&&a.removidos)||{},window._destRemovidos||{}); }
+  function limpa(tipo,arr,rem){
+    var vistos={}, out=[];
+    (arr||[]).forEach(function(x){ if(!x) return; var id=String(x.id||''); if(id && rem[id]) return;
+      var k=chave(tipo,x); if(tipo==='historico' && rem['h:'+k]) return;
+      if(vistos[k]!=null){ if(tipo==='historico'){ out[vistos[k]]=Object.assign({},out[vistos[k]],x); } return; }
+      vistos[k]=out.length; out.push(x); });
+    return out;
+  }
+  function limpaTudo(st,rem){
+    rem=rem||{};
+    return { ranking:limpa('ranking',st.ranking,rem), premiados:limpa('premiados',st.premiados,rem), staff:limpa('staff',st.staff,rem), historico:limpa('historico',st.historico,rem) };
+  }
+  /* escolhe a ancora principal (a que tem mais coisa; empate = a mais antiga) e junta as outras */
+  function escolher(itens){
+    var ans=(itens||[]).filter(function(x){ return x && x.type===TIPO; });
+    if(!ans.length) return null;
+    function peso(a){ return (a.ranking||[]).length+(a.staff||[]).length+(a.premiados||[]).length+(a.historico||[]).length/10+(a.principal?1000:0); }
+    ans.sort(function(a,b){ return peso(b)-peso(a) || String(a.id).localeCompare(String(b.id)); });
+    var p=ans[0], rem=removidosDe(p);
+    ans.slice(1).forEach(function(o){ Object.assign(rem,(o.removidos||{})); });
+    var st={ ranking:[].concat(p.ranking||[]), premiados:[].concat(p.premiados||[]), staff:[].concat(p.staff||[]), historico:[].concat(p.historico||[]) };
+    ans.slice(1).forEach(function(o){ ['ranking','premiados','staff','historico'].forEach(function(k){ st[k]=st[k].concat(o[k]||[]); }); });
+    return { ancora:p, extras:ans.slice(1), st:limpaTudo(st,rem), removidos:rem };
+  }
+  async function buscar(){
+    var r=await fetch(base()+'/api/destaques',{headers:H(),cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!r.ok) throw new Error('GET '+r.status);
+    var j=await r.json(); return escolher((j&&j.data)||[]);
+  }
+  function aplicaLocal(st){
+    try{ _destState=st; }catch(e){}
+    try{ localStorage.setItem('gwa_destaques_v1',JSON.stringify(st)); }catch(e){}
+    /* a copia do "DB" local tambem: era ela que ressuscitava os removidos */
+    try{ if(typeof DB!=='undefined' && DB){ DB.destaques=Array.isArray(DB.destaques)?DB.destaques:[];
+      var p={id:'destaques_gwa_anchor',type:TIPO,title:'Destaques GWA',ranking:st.ranking,premiados:st.premiados,staff:st.staff,historico:st.historico,removidos:SRV?SRV.removidos:{},ts:Date.now()};
+      var i=DB.destaques.findIndex(function(x){ return x&&(x.id==='destaques_gwa_anchor'||x.type===TIPO); });
+      if(i>=0) DB.destaques[i]=p; else DB.destaques.push(p);
+      try{ localStorage.setItem('gwa_db_cache',JSON.stringify(DB)); }catch(e){} } }catch(e){}
+  }
+  function estadoLimpo(st){
+    st=st||{ranking:[],premiados:[],staff:[],historico:[]};
+    var rem=SRV?SRV.removidos:removidosDe(null);
+    if(SRV){
+      /* o servidor manda: do navegador so fica o que foi adicionado agora */
+      ['ranking','premiados','staff'].forEach(function(k){
+        var noSrv={}; (SRV.st[k]||[]).forEach(function(x){ noSrv[String(x.id)]=1; });
+        var extra=(st[k]||[]).filter(function(x){ return x && recente(x) && !noSrv[String(x.id)]; });
+        st[k]=(SRV.st[k]||[]).concat(extra);
+      });
+      var hExtra=(st.historico||[]).filter(function(x){ return x && recente(x); });
+      st.historico=(SRV.st.historico||[]).concat(hExtra);
+    }
+    return limpaTudo(st,rem);
+  }
+
+  /* ---------- substitui leitura/gravacao ---------- */
+  var destLoadAnt=(typeof destLoad==='function')?destLoad:null;
+  destLoad=function(){
+    var st=null; try{ st=destLoadAnt?destLoadAnt.apply(this,arguments):null; }catch(e){}
+    var limpo=estadoLimpo(st);
+    try{ _destState=limpo; }catch(e){}
+    return limpo;
+  };
+  loadDestaquesFromAPI=async function(){
+    try{ var s=await buscar(); if(!s) return; SRV=s; ANCORA=s.ancora; try{ _destAnchorId=s.ancora.id; }catch(e){}
+      aplicaLocal(estadoLimpo(s.st));
+      if(s.extras.length) aposentar(s.extras);
+    }catch(e){ console.warn('[Destaques] leitura falhou:',e&&e.message); }
+  };
+  async function aposentar(extras){
+    for(var i=0;i<extras.length;i++){ try{ var o=Object.assign({},extras[i],{type:TIPO_OLD,aposentadoEm:Date.now(),motivo:'juntado no registro '+(ANCORA&&ANCORA.id)});
+      await fetch(base()+'/api/destaques/'+encodeURIComponent(o.id),{method:'PUT',headers:H(),body:JSON.stringify(o)}); }catch(e){} }
+  }
+  saveDestaquesAPI=async function(){
+    var local=(function(){ try{ return _destState||{}; }catch(e){ return {}; } })();
+    _salvando=true;
+    try{
+      var s=await buscar();
+      var rem=Object.assign({}, s?s.removidos:{}, window._destRemovidos||{});
+      var st=s?s.st:{ranking:[],premiados:[],staff:[],historico:[]};
+      ['ranking','premiados','staff','historico'].forEach(function(k){
+        var ids={}; (st[k]||[]).forEach(function(x){ ids[String(x.id)]=1; });
+        (local[k]||[]).forEach(function(x){ if(x && recente(x) && !ids[String(x.id)]) st[k].push(x); });
+      });
+      st=limpaTudo(st,rem);
+      var anc=s?s.ancora:null;
+      var payload=Object.assign({}, anc||{}, { type:TIPO, title:'Destaques GWA', ranking:st.ranking, premiados:st.premiados, staff:st.staff, historico:st.historico.slice(-120), removidos:rem, principal:true, atualizadoEm:Date.now() });
+      var ok=false, erro='';
+      try{
+        var r=anc? await fetch(base()+'/api/destaques/'+encodeURIComponent(anc.id),{method:'PUT',headers:H(),body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)})
+                 : await fetch(base()+'/api/destaques',{method:'POST',headers:H(),body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
+        ok=r.ok; if(!ok) erro='status '+r.status;
+        if(ok && !anc){ try{ var jj=await r.json(); if(jj&&jj.item&&jj.item.id) payload.id=jj.item.id; }catch(e){} }
+      }catch(e){ erro=e&&e.message||String(e); }
+      if(!ok){ /* pode ter gravado mesmo com o tempo esgotado: confere antes de acusar erro */
+        try{ var s2=await buscar(); var pend=[]; ['ranking','premiados','staff'].forEach(function(k){ (local[k]||[]).forEach(function(x){ if(x&&recente(x)) pend.push(String(x.id)); }); }); var tem=s2 && pend.every(function(id){ return ['ranking','premiados','staff'].some(function(k){ return (s2.st[k]||[]).some(function(x){ return String(x.id)===id; }); }); });
+          if(tem && pend.length){ ok=true; payload=s2.ancora; st=s2.st; } }catch(e){}
+      }
+      if(!ok){ toast('Não consegui salvar o destaque ('+erro+'). Nada foi duplicado — tente de novo em instantes.','error'); return; }
+      _novos={}; window._destRemovidos={};
+      SRV={ancora:payload,extras:[],st:st,removidos:rem}; ANCORA=payload; try{ _destAnchorId=payload.id; }catch(e){}
+      aplicaLocal(st);
+      if(s&&s.extras&&s.extras.length) aposentar(s.extras);
+    }catch(e){ toast('Não consegui falar com o servidor dos destaques. Tente de novo.','error'); }
+    finally{ _salvando=false; try{ renderDestaques(); renderAdmDestaques(); }catch(e){} }
+  };
+
+  /* ---------- adicionar: sem clique duplo e sem repetido ---------- */
+  var addAnt=admAddDestaque;
+  admAddDestaque=function(tipo){
+    if(_salvando){ toast('Aguarde: ainda salvando o anterior...','error'); return; }
+    var v=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
+    var st=destLoad(), novo=null;
+    if(tipo==='ranking') novo={nome:v('admDestNome'),dept:v('admDestDept'),pts:v('admDestPts')};
+    if(tipo==='premiados') novo={nome:v('admPremNome'),conquista:v('admPremConq')};
+    if(tipo==='staff') novo={texto:v('admStaffText'),subtitulo:v('admStaffSub'),foto:v('admStaffFoto')};
+    if(novo){ var k=chave(tipo,novo); if(k && (st[tipo]||[]).some(function(x){ return chave(tipo,x)===k; })){ toast('Isso já está na lista — não adicionei de novo.','error'); return; } }
+    var antes={}; ['ranking','premiados','staff','historico'].forEach(function(t){ (st[t]||[]).forEach(function(x){ antes[String(x.id)]=1; }); });
+    var ret=addAnt.apply(this,arguments);
+    try{ var depois=_destState||{}; ['ranking','premiados','staff','historico'].forEach(function(t){ (depois[t]||[]).forEach(function(x){ if(x && !antes[String(x.id)]) _novos[String(x.id)]=1; }); }); }catch(e){}
+    return ret;
+  };
+
+  /* ---------- remover do carrossel quem "ja foi destaque" ---------- */
+  window.__gwaDestHistRemover=function(nome,dept){
+    if(!confirm('Tirar '+nome+' do carrossel "Já foi destaque"?')) return;
+    var k='h:'+norm(nome)+'|'+norm(dept);
+    window._destRemovidos=window._destRemovidos||{}; window._destRemovidos[k]=Date.now();
+    destOperar(function(st){ st.historico=(st.historico||[]).filter(function(x){ return chave('historico',x)!==k.slice(2); }); return true; },'Retirado do carrossel.');
+  };
+
+  /* ---------- tela publica ---------- */
+  var CORES={ comercial:'#e07820', negociacao:'#8b5cf6', documentacao:'#0ea5e9', rh:'#6366f1', ti:'#0ea5e9', financeiro:'#10b981', marketing:'#ec4899', geral:'#FF8000' };
+  function corDe(d){ return CORES[norm(d).replace(/[^a-z]/g,'')]||'#e07820'; }
+  function posDe(p){ var m=String(p||'').match(/(\d+)\s*[°ºo]/); return m?+m[1]:99; }
+  var MED=['🥇','🥈','🥉'];
+  var css='#destaquesContent .gdq-dept{margin:0 0 26px}'+
+    '#destaquesContent .gdq-dh{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding-left:12px;border-left:4px solid var(--c)}'+
+    '#destaquesContent .gdq-dh b{font-size:16px;font-weight:800;color:#fff}#destaquesContent .gdq-dh span{margin-left:auto;font-size:12px;color:#9ca3af;font-weight:600}'+
+    '#destaquesContent .gdq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}'+
+    '#destaquesContent .gdq-card{position:relative;background:linear-gradient(160deg,#1f1f1f,#161616);border:1px solid rgba(255,255,255,.08);border-top:4px solid var(--c);border-radius:18px;padding:22px 16px 18px;text-align:center;box-shadow:0 10px 26px rgba(0,0,0,.25);transition:transform .2s}'+
+    '#destaquesContent .gdq-card:hover{transform:translateY(-3px)}'+
+    '#destaquesContent .gdq-med{position:absolute;top:10px;left:12px;font-size:24px}'+
+    '#destaquesContent .gdq-pos{position:absolute;top:12px;right:12px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}'+
+    '#destaquesContent .gdq-foto{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--c);margin:4px auto 12px;display:block;box-shadow:0 6px 18px rgba(0,0,0,.3)}'+
+    '#destaquesContent .gdq-ini{width:96px;height:96px;border-radius:50%;margin:4px auto 12px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c),#f59e0b)}'+
+    '#destaquesContent .gdq-nome{font-size:16px;font-weight:800;color:#fff}#destaquesContent .gdq-sub{font-size:12.5px;font-weight:700;color:var(--c);margin-top:3px}'+
+    '#destaquesContent .gdq-frase{font-size:12.5px;color:#a1a1aa;margin-top:10px;font-style:italic;line-height:1.45}'+
+    '#destaquesContent .gdq-rec{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}'+
+    '#destaquesContent .gdq-rc{background:linear-gradient(160deg,#1f1f1f,#161616);border:1px solid rgba(255,255,255,.08);border-radius:18px;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.25)}'+
+    '#destaquesContent .gdq-rc .ft{position:relative;aspect-ratio:4/3;background:#111}#destaquesContent .gdq-rc .ft img{width:100%;height:100%;object-fit:cover;display:block}'+
+    '#destaquesContent .gdq-rc .ft .sem{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:46px;background:radial-gradient(circle at 70% 20%,rgba(255,128,0,.3),transparent 60%),#18181b}'+
+    '#destaquesContent .gdq-rc .tx{padding:14px 16px 16px}#destaquesContent .gdq-rc .tx b{display:block;font-size:16px;color:#fff;font-weight:800}#destaquesContent .gdq-rc .tx span{display:block;font-size:13px;color:#f0943a;font-weight:700;margin-top:3px}'+
+    '#destaquesContent .gdq-x{margin-top:10px;background:#dc2626;color:#fff;border:0;border-radius:8px;padding:5px 11px;font-size:11.5px;cursor:pointer}'+
+    'html[data-gwa-tema="claro"] #destaquesContent .gdq-card,html[data-gwa-tema="claro"] #destaquesContent .gdq-rc{background:#fff;border-color:#e6e9ef;box-shadow:0 1px 2px rgba(17,24,39,.05),0 4px 14px rgba(17,24,39,.06)}'+
+    'html[data-gwa-tema="claro"] #destaquesContent .gdq-nome,html[data-gwa-tema="claro"] #destaquesContent .gdq-dh b,html[data-gwa-tema="claro"] #destaquesContent .gdq-rc .tx b{color:#111827}'+
+    'html[data-gwa-tema="claro"] #destaquesContent .gdq-frase{color:#4b5563}html[data-gwa-tema="claro"] #destaquesContent .gdq-rc .tx span{color:#c2410c}';
+  var s0=document.createElement('style'); s0.textContent=css; (document.head||document.documentElement).appendChild(s0);
+
+  function foto(url){ return (typeof destGetPhotoUrl==='function')?destGetPhotoUrl(url||''):(url||''); }
+  renderDestaques=function(){
+    var st=destLoad(), el=document.getElementById('destaquesContent'); if(!el) return;
+    var adm=document.body.classList.contains('is-admin');
+    var porDept={}; (st.ranking||[]).forEach(function(r){ var d=r.dept||'Geral'; (porDept[d]=porDept[d]||[]).push(r); });
+    var ordemDept=['Comercial','Negociação','Documentação'];
+    var depts=Object.keys(porDept).sort(function(a,b){ var ia=ordemDept.indexOf(a), ib=ordemDept.indexOf(b); return (ia<0?9:ia)-(ib<0?9:ib) || a.localeCompare(b); });
+    var rank=depts.length?depts.map(function(d){
+      var c=corDe(d), lista=porDept[d].slice().sort(function(a,b){ return posDe(a.pts)-posDe(b.pts) || (a.em||0)-(b.em||0); });
+      return '<div class="gdq-dept" style="--c:'+c+'"><div class="gdq-dh"><i class="fas fa-building" style="color:'+c+'"></i><b>'+esc(d)+'</b><span>'+lista.length+' destaque'+(lista.length>1?'s':'')+'</span></div><div class="gdq-grid">'+
+        lista.map(function(r,i){ var f=foto(r.foto), pos=posDe(r.pts), ini=esc(String(r.nome||'?').trim().charAt(0).toUpperCase());
+          return '<div class="gdq-card"><span class="gdq-med">'+(MED[(pos<99?pos:i+1)-1]||'🏅')+'</span>'+(r.pts?'<span class="gdq-pos">'+esc(r.pts)+'</span>':'')+
+            (f?'<img class="gdq-foto" src="'+esc(f)+'" alt="'+esc(r.nome)+'" onerror="this.outerHTML=\'<div class=&quot;gdq-ini&quot;>'+ini+'</div>\'">':'<div class="gdq-ini">'+ini+'</div>')+
+            '<div class="gdq-nome">'+esc(r.nome)+'</div><div class="gdq-sub">'+esc(d)+'</div>'+(r.frase?'<div class="gdq-frase">“'+esc(r.frase)+'”</div>':'')+
+            (adm?'<button class="gdq-x" onclick="destRemove(\'ranking\',\''+esc(r.id)+'\')">✕ Remover</button>':'')+'</div>'; }).join('')+'</div></div>';
+    }).join(''):'<div class="dest-empty"><i class="fas fa-star" style="font-size:32px;opacity:.3;display:block;margin-bottom:8px"></i><p>Nenhum destaque publicado este mês.</p></div>';
+    var prem=(st.premiados||[]).length?'<div class="dest-section"><div class="dest-section-title"><i class="fas fa-trophy" style="color:#FF8000"></i> Premiados / Certificados</div><div class="gdq-rec">'+
+      st.premiados.map(function(p){ var f=foto(p.foto); return '<div class="gdq-rc"><div class="ft">'+(f?'<img src="'+esc(f)+'" alt="" onerror="this.outerHTML=\'<div class=&quot;sem&quot;>🏆</div>\'">':'<div class="sem">🏆</div>')+'</div><div class="tx"><b>'+esc(p.nome)+'</b><span>'+esc(p.conquista||'')+'</span>'+
+        (adm?'<button class="gdq-x" onclick="destRemove(\'premiados\',\''+esc(p.id)+'\')">✕ Remover</button>':'')+'</div></div>'; }).join('')+'</div></div>':'';
+    var rec=(st.staff||[]).length?'<div class="dest-section"><div class="dest-section-title"><i class="fas fa-star" style="color:#FF8000"></i> Reconhecimento da Equipe</div><div class="gdq-rec">'+
+      st.staff.map(function(s){ var f=foto(s.foto); return '<div class="gdq-rc"><div class="ft">'+(f?'<img src="'+esc(f)+'" alt="" onerror="this.outerHTML=\'<div class=&quot;sem&quot;>⭐</div>\'">':'<div class="sem">⭐</div>')+'</div><div class="tx"><b>'+esc(s.texto)+'</b><span>'+esc(s.subtitulo||'')+'</span>'+
+        (adm?'<button class="gdq-x" onclick="destRemove(\'staff\',\''+esc(s.id)+'\')">✕ Remover</button>':'')+'</div></div>'; }).join('')+'</div></div>':'';
+    el.innerHTML='<div class="dest-section"><div class="dest-section-title"><i class="fas fa-crown" style="color:#FF8000"></i> Ranking do Mês — Por Departamento</div>'+rank+'</div>'+prem+rec;
+  };
+
+  /* ---------- admin: lista de "ja foi destaque" ---------- */
+  var admAnt=renderAdmDestaques;
+  renderAdmDestaques=function(){
+    try{ admAnt.apply(this,arguments); }catch(e){}
+    var st=destLoad(), rl=document.getElementById('admDestRankingList'); if(!rl) return;
+    var box=document.getElementById('admDestHistBox');
+    if(!box){ box=document.createElement('div'); box.id='admDestHistBox'; box.style.cssText='margin-top:16px;padding:12px 14px;border:1px dashed #d1d5db;border-radius:10px;background:#fafafa'; rl.parentNode.insertBefore(box,rl.nextSibling); }
+    var atuais={}; (st.ranking||[]).forEach(function(r){ atuais[chave('historico',r)]=1; });
+    var velhos=(st.historico||[]).filter(function(h){ return !atuais[chave('historico',h)]; });
+    box.innerHTML='<div style="font-size:13px;font-weight:800;color:#374151;margin-bottom:6px"><i class="fas fa-clock-rotate-left" style="color:#FF8000"></i> Aparecem no carrossel da home como "Já foi destaque" ('+velhos.length+')</div>'+
+      (velhos.length?velhos.map(function(h){ return '<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 6px 0 0;padding:5px 10px;border-radius:999px;background:#fff;border:1px solid #e5e7eb;font-size:12.5px;color:#374151">'+esc(h.nome)+' <small style="color:#9ca3af">'+esc(h.dept||'')+'</small>'+
+        '<button onclick="__gwaDestHistRemover(\''+esc(String(h.nome).replace(/'/g,''))+'\',\''+esc(String(h.dept||'').replace(/'/g,''))+'\')" title="Tirar do carrossel" style="border:0;background:#fee2e2;color:#dc2626;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px">✕</button></span>'; }).join(''):'<span style="font-size:12.5px;color:#9ca3af">Ninguém.</span>');
+  };
+
+  /* recarrega do servidor ao abrir a aba/painel */
+  try{ loadDestaquesFromAPI().then(function(){ try{ renderDestaques(); renderAdmDestaques(); if(typeof renderCarousel==='function') renderCarousel(); }catch(e){} }); }catch(e){}
+  setInterval(function(){ if(_salvando || (window.__destBloqueio && Date.now()<window.__destBloqueio)) return; loadDestaquesFromAPI(); },90000);
 })();
 
 </script>
