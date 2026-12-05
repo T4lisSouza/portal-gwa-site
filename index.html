@@ -1403,7 +1403,6 @@ details.fbx-card>summary::before{content:'⚙ ';color:var(--fx-or)}
       <a class="mc-nav__item" id="navRh" onclick="goTab('rh',this)">RH</a>
       <a class="mc-nav__item" id="navComercial" onclick="goTab('comercial',this)">Comercial</a>
       <a class="mc-nav__item" id="navNegociacao" onclick="goTab('negociacao',this)">Negociação</a>
-      <a class="mc-nav__item" id="navFeedback" onclick="goTab('feedback',this)"><i class="fas fa-comments"></i> Feedback</a>
       <a class="mc-nav__item" id="navTi" onclick="goTab('ti',this)">T.I</a>
       <a class="mc-nav__item" id="navTreinamentos" onclick="goTab('treinamentos',this)">Treinamentos</a>
       <a class="mc-nav__item" id="navDestaques" onclick="goTab('destaques',this)">⭐ Destaques</a>
@@ -1600,15 +1599,6 @@ details.fbx-card>summary::before{content:'⚙ ';color:var(--fx-or)}
 </section>
 
 <!-- T.I -->
-<!-- FEEDBACK (Comercial e Negociação) -->
-<section class="mc-tab" id="tab-feedback">
-  <div class="mc-page-header">
-    <h2><i class="fas fa-comments"></i> Feedback</h2>
-    <p>Resultado de cada consultor no período, comparado com o período anterior e com a média do time — Comercial e Negociação.</p>
-  </div>
-  <div id="fbxRoot"></div>
-</section>
-
 <section class="mc-tab" id="tab-ti">
   <div class="mc-page-header"><h2><i class="fas fa-laptop-code"></i> Tecnologia da Informação</h2><p>Suporte técnico, sistemas, manuais e chamados de TI.</p></div>
   <div class="mc-section-tabs">
@@ -10482,7 +10472,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
 
   function ensurePanel(){ if(document.getElementById('gwaVendasOverlay')) return; var o=document.createElement('div'); o.id='gwaVendasOverlay'; o.style.cssText='position:fixed;inset:0;z-index:99990;background:linear-gradient(180deg,'+Co.bgA+','+Co.bgB+');display:none;flex-direction:column;overflow:auto;font-family:inherit'; o.innerHTML='<div id="gwaVendasHead" style="position:sticky;top:0;background:'+Co.bgA+';border-bottom:3px solid '+Co.orangeD+';color:#fff;padding:14px max(22px,calc((100% - 1240px) / 2));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;z-index:3;box-shadow:0 4px 18px rgba(0,0,0,.4)"></div><div id="gwaVendasBody" style="padding:22px;max-width:1240px;margin:0 auto;width:100%;box-sizing:border-box"></div>'; document.body.appendChild(o); }
 
-  function tabsFor(){ var t=[]; if(!isAdmin()){ t=[['lancar','Lançar venda','fa-plus'],['proposta','Proposta','fa-file-invoice-dollar'],['minhas','Minhas vendas','fa-list'],['evolucao','Minha evolução','fa-arrow-trend-up'],['links','Link de pagamento','fa-link']]; } else { t=[['dash','Dashboard','fa-gauge-high'],['ranking','Ranking','fa-ranking-star'],['hoje','Vendeu hoje','fa-bolt'],['hora','Por hora','fa-clock'],['vendas','Vendas','fa-table-list'],['links','Link de pagamento','fa-link'],['metas','Metas','fa-bullseye'],['lancar','Lançar','fa-plus'],['proposta','Proposta','fa-file-invoice-dollar']]; if(isMaster()) t.push(['config','Ajustes','fa-sliders']); } try{ if(window.gwaPHPodeVer&&window.gwaPHPodeVer()) t.push(['ph','1ª Habilitação','fa-id-card']); }catch(e){} return t; }
+  function tabsFor(){ var t=[]; if(!isAdmin()){ t=[['lancar','Lançar venda','fa-plus'],['proposta','Proposta','fa-file-invoice-dollar'],['minhas','Minhas vendas','fa-list'],['evolucao','Minha evolução','fa-arrow-trend-up'],['feedback','Feedback','fa-comments'],['links','Link de pagamento','fa-link']]; } else { t=[['dash','Dashboard','fa-gauge-high'],['ranking','Ranking','fa-ranking-star'],['feedback','Feedback','fa-comments'],['hoje','Vendeu hoje','fa-bolt'],['hora','Por hora','fa-clock'],['vendas','Vendas','fa-table-list'],['links','Link de pagamento','fa-link'],['metas','Metas','fa-bullseye'],['lancar','Lançar','fa-plus'],['proposta','Proposta','fa-file-invoice-dollar']]; if(isMaster()) t.push(['config','Ajustes','fa-sliders']); } try{ if(window.gwaPHPodeVer&&window.gwaPHPodeVer()) t.push(['ph','1ª Habilitação','fa-id-card']); }catch(e){} return t; }
 
   function render(){ ensurePanel(); var head=document.getElementById('gwaVendasHead'), body=document.getElementById('gwaVendasBody'); if(!head||!body) return;
     if(!_view){ _view=isAdmin()?'dash':'lancar'; }
@@ -10497,6 +10487,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var deptAtivo=(_dept==='consolidado')?null:_dept;
     try{
       if(_view==='ph'){ if(window.gwaPHRender) window.gwaPHRender(body); }
+      else if(_view==='feedback'){ if(window.gwaFeedbackNoPainel) window.gwaFeedbackNoPainel(body,isAdmin()?_dept:userDept(curU())); else body.innerHTML='O feedback não carregou. Atualize a página (F5).'; }
       else if(_view==='proposta'){ window.__gwaPropDept=(_dept==='consolidado'?userDept(curU()):_dept); if(window.gwaPropostaRender) window.gwaPropostaRender(body); else body.innerHTML='Gerador de proposta não carregou.'; }
       else if(_view==='lancar'){ body.innerHTML=viewLancar(); setTimeout(function(){try{__gwaVendasCalc();}catch(e){}},30); }
       else if(_view==='minhas') body.innerHTML=viewMinhas();
@@ -10644,12 +10635,12 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   }catch(e){} }
   function tabelaPrem(dept){ if(dept==='negociacao') return ((_cfg&&_cfg.tabelaPremiacaoNeg)||[]); return ((_cfg&&_cfg.tabelaPremiacao)||[]); }
   /* Mesma regra para TODOS os departamentos, cada um com a sua tabela:
-     o realizado (bruto) define a faixa e a premiacao e o liquido x o % dessa faixa. */
+     05/12/2026 (Talis): o LIQUIDO do mes define a faixa e a premiacao e o liquido x o % dessa faixa. */
   function faixaDe(fatur,dept){ var t=tabelaPrem(dept).slice().sort(function(a,b){return a.min-b.min;});
     for(var i=0;i<t.length;i++){ if(fatur>=Number(t[i].min) && fatur<=Number(t[i].max||1e15)) return t[i]; } return null; }
-  /* realizado (bruto) define a faixa; a premiacao e o liquido x o % dessa faixa */
+  /* liquido define a faixa e e a base do calculo (o 3o parametro, bruto, nao e mais usado) */
   function premiacaoDe(liquido,dept,realizado){
-    var base=(realizado===undefined||realizado===null)?liquido:realizado;
+    var base=liquido;
     var fx=faixaDe(Number(base)||0,dept); if(!fx) return {valor:0,pct:0,minimo:0,faixa:null,realizado:Number(base)||0};
     var p=Number(fx.pct)||0;
     return {valor:(Number(liquido)||0)*p/100, pct:p, minimo:Number(fx.valor)||0, faixa:fx, realizado:Number(base)||0}; }
@@ -10658,14 +10649,14 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var fat=_minhas.reduce(function(s,v){return s+(Number(v.liquido)||0);},0);
     var realizado=_minhas.reduce(function(s,v){return s+(Number(v.valorPago)||0);},0);
     var tab=tabelaPrem(userDept(curU())).slice().sort(function(a,b){return a.min-b.min;}); if(!tab.length) return '';
-    var idx=-1; for(var i=0;i<tab.length;i++){ if(realizado>=Number(tab[i].min) && realizado<=Number(tab[i].max||1e15)){ idx=i; break; } }
+    var idx=-1; for(var i=0;i<tab.length;i++){ if(fat>=Number(tab[i].min) && fat<=Number(tab[i].max||1e15)){ idx=i; break; } }
     var atual=idx>=0?tab[idx]:null; var prox=(idx>=0&&idx<tab.length-1)?tab[idx+1]:(idx<0?tab[0]:null);
     var calc=premiacaoDe(fat,userDept(curU()),realizado);
-    var htmlAtual=atual?('Premiação projetada: <b style="color:'+Co.green+'">'+money(calc.valor)+'</b> <span style="color:'+Co.mut+'">('+pct(atual.pct)+' sobre o líquido de '+money(fat)+' · faixa pelo realizado de '+money(realizado)+')</span>'):('Você ainda não atingiu a 1ª faixa de premiação ('+money(tab[0].min)+' de realizado).');
-    var htmlProx=''; if(prox){ var falta=Math.max(0,Number(prox.min)-realizado); var naProx=fat*(Number(prox.pct)||0)/100;
-      htmlProx='<div style="margin-top:8px;color:'+Co.sub+'">Faltam <b style="color:'+Co.orangeL+'">'+money(falta)+'</b> de realizado para a faixa de '+pct(prox.pct)+' — só de mudar de faixa sua premiação já vai para <b style="color:'+Co.green+'">'+money(naProx)+'</b>! 💪</div>'; }
+    var htmlAtual=atual?('Premiação projetada: <b style="color:'+Co.green+'">'+money(calc.valor)+'</b> <span style="color:'+Co.mut+'">('+pct(atual.pct)+' sobre o líquido de '+money(fat)+')</span>'):('Você ainda não atingiu a 1ª faixa de premiação ('+money(tab[0].min)+' de líquido).');
+    var htmlProx=''; if(prox){ var falta=Math.max(0,Number(prox.min)-fat); var naProx=fat*(Number(prox.pct)||0)/100;
+      htmlProx='<div style="margin-top:8px;color:'+Co.sub+'">Faltam <b style="color:'+Co.orangeL+'">'+money(falta)+'</b> de líquido para a faixa de '+pct(prox.pct)+' — só de mudar de faixa sua premiação já vai para <b style="color:'+Co.green+'">'+money(naProx)+'</b>! 💪</div>'; }
     else if(atual){ htmlProx='<div style="margin-top:8px;color:'+Co.green+';font-weight:600">Você está na faixa máxima de premiação! 🏆</div>'; }
-    return '<div style="background:linear-gradient(160deg,'+Co.card+','+Co.bgA+');border:1px solid '+Co.line+';border-left:6px solid '+Co.orange+';border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:0 4px 18px rgba(0,0,0,.32)"><div style="display:flex;align-items:center;gap:14px"><div style="font-size:30px;color:'+Co.orange+'"><i class="fas fa-gift"></i></div><div><div style="color:#fff;font-weight:800;font-size:15px">Projeção de premiação — mês atual</div><div style="color:'+Co.sub+';font-size:13px;margin-top:4px">Realizado no mês: <b style="color:'+Co.orangeL+'">'+money(realizado)+'</b> <span style="color:'+Co.mut+'">(define a faixa)</span> &middot; Líquido: <b>'+money(fat)+'</b> <span style="color:'+Co.mut+'">(base do cálculo)</span></div><div style="font-size:13px;margin-top:4px">'+htmlAtual+'</div>'+htmlProx+'</div></div></div>'; }catch(e){ return ''; } }
+    return '<div style="background:linear-gradient(160deg,'+Co.card+','+Co.bgA+');border:1px solid '+Co.line+';border-left:6px solid '+Co.orange+';border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:0 4px 18px rgba(0,0,0,.32)"><div style="display:flex;align-items:center;gap:14px"><div style="font-size:30px;color:'+Co.orange+'"><i class="fas fa-gift"></i></div><div><div style="color:#fff;font-weight:800;font-size:15px">Projeção de premiação — mês atual</div><div style="color:'+Co.sub+';font-size:13px;margin-top:4px">Líquido no mês: <b style="color:'+Co.orangeL+'">'+money(fat)+'</b> <span style="color:'+Co.mut+'">(define a faixa e é a base do cálculo)</span> &middot; Realizado (bruto): '+money(realizado)+'</div><div style="font-size:13px;margin-top:4px">'+htmlAtual+'</div>'+htmlProx+'</div></div></div>'; }catch(e){ return ''; } }
   /* ---- MINHA EVOLUÇÃO (vendedor) ---- */
   function serieVendedor(L,ano){ var fat=[],contr=[],tick=[]; for(var m=0;m<12;m++){ fat.push(0); contr.push(0); } (_vendas||[]).forEach(function(v){ if(loginU({login:v.consultor})!==L) return; var dt=vDate(v); if(dt.getFullYear()!==ano) return; var mi=dt.getMonth(); fat[mi]+=Number(v.liquido)||0; contr[mi]+=1; }); for(var m2=0;m2<12;m2++){ tick.push(contr[m2]?fat[m2]/contr[m2]:0); } return {fat:fat,contr:contr,tick:tick}; }
   function metaVendedor(L){ var mv=(_cfg&&_cfg.metasVendedor)||{}; return Number(mv[L])||0; }
@@ -11020,10 +11011,10 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     return grid+'<div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+btnPri('<i class="fas fa-save"></i> Salvar configurações','__gwaVendasSalvarCfg()')+'<button onclick="__gwaVendasCorrigirHorarios()" style="background:'+Co.card2+';border:1px solid '+Co.orangeD+';color:'+Co.orangeL+';border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer"><i class="fas fa-clock-rotate-left"></i> Corrigir horários fora do expediente</button></div><div style="font-size:11px;color:'+Co.mut+';margin-top:6px">Ajusta vendas lançadas antes das '+((c.expediente&&c.expediente.ini)||9)+'h ou depois das '+((c.expediente&&c.expediente.fim)||18)+'h para ficarem dentro do horário (a data não muda).</div>'; }
   function premRowHtml(f){ f=f||{min:'',max:'',pct:'',valor:''}; return '<tr class="premRow" style="border-bottom:1px solid '+Co.line+'"><td style="padding:5px"><input type="number" step="0.01" class="pMin" value="'+esc(f.min)+'" style="width:110px;padding:7px;border-radius:8px;border:1px solid '+Co.line+';background:'+Co.bgA+';color:#fff"></td><td style="padding:5px"><input type="number" step="0.01" class="pMax" value="'+esc(f.max)+'" style="width:110px;padding:7px;border-radius:8px;border:1px solid '+Co.line+';background:'+Co.bgA+';color:#fff"></td><td style="padding:5px"><input type="number" step="0.1" class="pPct" value="'+esc(f.pct)+'" style="width:70px;padding:7px;border-radius:8px;border:1px solid '+Co.line+';background:'+Co.bgA+';color:#fff"></td><td style="padding:5px"><input type="number" step="0.01" class="pVal" value="'+esc(f.valor)+'" style="width:110px;padding:7px;border-radius:8px;border:1px solid '+Co.line+';background:'+Co.bgA+';color:#fff"></td><td style="padding:5px"><button onclick="this.closest(&#39;tr&#39;).remove()" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.red+';border-radius:8px;padding:6px 9px;cursor:pointer"><i class="fas fa-trash"></i></button></td></tr>'; }
   function premiacaoBoxTab(c){ var tab=((c.tabelaPremiacao)||[]).slice().sort(function(a,b){return a.min-b.min;}); var rows=tab.map(premRowHtml).join('');
-    return '<div style="margin-top:16px">'+boxWrap('Tabela de premiação comercial','fa-gift','<p style="font-size:12px;color:'+Co.mut+';margin:0 0 10px">Faixas de faturamento do mês. A faixa e definida pelo <b style="color:'+Co.orangeL+'">realizado (bruto)</b> do mês e a premiação e o <b style="color:'+Co.orangeL+'">líquido x o % dessa faixa</b>. A coluna <b>Valor</b> e só uma referência (mínimo da faixa x %).</p><div style="overflow-x:auto"><table style="border-collapse:collapse;color:'+Co.sub+';font-size:12px"><thead><tr style="color:'+Co.mut+';text-align:left"><th style="padding:6px">De (R$)</th><th style="padding:6px">Até (R$)</th><th style="padding:6px">%</th><th style="padding:6px">Valor (R$)</th><th></th></tr></thead><tbody id="premRows">'+rows+'</tbody></table></div><button onclick="__gwaVendasPremAdd()" style="margin-top:10px;background:'+Co.card2+';border:1px solid '+Co.line+';color:#fff;border-radius:10px;padding:8px 14px;cursor:pointer"><i class="fas fa-plus"></i> Adicionar faixa</button>')+'</div>'; }
+    return '<div style="margin-top:16px">'+boxWrap('Tabela de premiação comercial','fa-gift','<p style="font-size:12px;color:'+Co.mut+';margin:0 0 10px">Faixas de faturamento do mês. A faixa é definida pelo <b style="color:'+Co.orangeL+'">líquido</b> do mês e a premiação é o <b style="color:'+Co.orangeL+'">líquido x o % dessa faixa</b>. A coluna <b>Valor</b> e só uma referência (mínimo da faixa x %).</p><div style="overflow-x:auto"><table style="border-collapse:collapse;color:'+Co.sub+';font-size:12px"><thead><tr style="color:'+Co.mut+';text-align:left"><th style="padding:6px">De (R$)</th><th style="padding:6px">Até (R$)</th><th style="padding:6px">%</th><th style="padding:6px">Valor (R$)</th><th></th></tr></thead><tbody id="premRows">'+rows+'</tbody></table></div><button onclick="__gwaVendasPremAdd()" style="margin-top:10px;background:'+Co.card2+';border:1px solid '+Co.line+';color:#fff;border-radius:10px;padding:8px 14px;cursor:pointer"><i class="fas fa-plus"></i> Adicionar faixa</button>')+'</div>'; }
   window.__gwaVendasPremAdd=function(){ var tb=document.getElementById('premRows'); if(tb){ tb.insertAdjacentHTML('beforeend', premRowHtml()); } };
   function premiacaoBoxTabNeg(c){ var tab=((c.tabelaPremiacaoNeg)||[]).slice().sort(function(a,b){return a.min-b.min;}); var rows=tab.map(premRowHtml).join('');
-    return '<div style="margin-top:16px">'+boxWrap('Tabela de premiação — Negociação','fa-gift','<p style="font-size:12px;color:'+Co.mut+';margin:0 0 10px"><b style="color:'+Co.orangeL+'">Prontuário e Curso</b> &middot; vigência a partir de '+esc((c.tabelaNegInicio||'02/02/2026'))+'. Faixas próprias da Negociação, usadas na projeção e no ranking dos consultores. A última faixa (R$ 115.000,00) vale para todo valor <b>acima</b> dela. A faixa e definida pelo <b style="color:'+Co.orangeL+'">realizado (bruto)</b> e a premiação e o <b style="color:'+Co.orangeL+'">líquido x o % dessa faixa</b>. Ex.: realizado R$ 56.011,58 (faixa de 8%) com líquido R$ 54.186,30 paga R$ 4.334,90. A coluna <b>Valor</b> e só uma referência.</p><div style="overflow-x:auto"><table style="border-collapse:collapse;color:'+Co.sub+';font-size:12px"><thead><tr style="color:'+Co.mut+';text-align:left"><th style="padding:6px">De (R$)</th><th style="padding:6px">Até (R$)</th><th style="padding:6px">%</th><th style="padding:6px">Valor (R$)</th><th></th></tr></thead><tbody id="premRowsNeg">'+rows+'</tbody></table></div><button onclick="__gwaVendasPremAddNeg()" style="margin-top:10px;background:'+Co.card2+';border:1px solid '+Co.line+';color:#fff;border-radius:10px;padding:8px 14px;cursor:pointer"><i class="fas fa-plus"></i> Adicionar faixa</button>')+'</div>'; }
+    return '<div style="margin-top:16px">'+boxWrap('Tabela de premiação — Negociação','fa-gift','<p style="font-size:12px;color:'+Co.mut+';margin:0 0 10px"><b style="color:'+Co.orangeL+'">Prontuário e Curso</b> &middot; vigência a partir de '+esc((c.tabelaNegInicio||'02/02/2026'))+'. Faixas próprias da Negociação, usadas na projeção e no ranking dos consultores. A última faixa (R$ 115.000,00) vale para todo valor <b>acima</b> dela. A faixa é definida pelo <b style="color:'+Co.orangeL+'">líquido</b> do mês e a premiação é o <b style="color:'+Co.orangeL+'">líquido x o % dessa faixa</b>. Ex.: líquido R$ 56.011,58 (faixa de 8%) paga R$ 4.480,93 (8% de 56.011,58). A coluna <b>Valor</b> é só uma referência.</p><div style="overflow-x:auto"><table style="border-collapse:collapse;color:'+Co.sub+';font-size:12px"><thead><tr style="color:'+Co.mut+';text-align:left"><th style="padding:6px">De (R$)</th><th style="padding:6px">Até (R$)</th><th style="padding:6px">%</th><th style="padding:6px">Valor (R$)</th><th></th></tr></thead><tbody id="premRowsNeg">'+rows+'</tbody></table></div><button onclick="__gwaVendasPremAddNeg()" style="margin-top:10px;background:'+Co.card2+';border:1px solid '+Co.line+';color:#fff;border-radius:10px;padding:8px 14px;cursor:pointer"><i class="fas fa-plus"></i> Adicionar faixa</button>')+'</div>'; }
   window.__gwaVendasPremAddNeg=function(){ var tb=document.getElementById('premRowsNeg'); if(tb){ tb.insertAdjacentHTML('beforeend', premRowHtml()); } };
   function negociacaoBox(c){ var ta='style="width:100%;box-sizing:border-box;min-height:150px;padding:10px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.bgA+';color:#fff;font-size:12px"';
     return '<div style="margin-top:16px">'+boxWrap('Negociação — produtos, serviços e planilha','fa-briefcase','<p style="font-size:12px;color:'+Co.mut+';margin:0 0 10px">Um item por linha. Aparecem no lançamento da Negociação (Produto inicial e Serviços adicionais). A Negociação grava numa planilha Google separada da do Comercial.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">'+row('Produtos','<textarea id="negProdList" '+ta+'>'+esc(((c.negProdutos)||[]).join('\n'))+'</textarea>')+row('Serviços (adicionais 01/02...)','<textarea id="negServList" '+ta+'>'+esc(((c.negServicos)||[]).join('\n'))+'</textarea>')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+cel('ID da planilha Google da Negociação','<input id="negSheetId" value="'+esc(c.negSheetId||'')+'" placeholder="gere abaixo ou cole um ID" '+inp()+'>')+cel('Nome da planilha','<input id="negSheetName" value="'+esc(c.negSheetName||'Negociação GWA')+'" '+inp()+'>')+'</div>'+(c.negSheetId?('<div style="font-size:12px;color:'+Co.green+';margin:8px 0"><i class="fas fa-check-circle"></i> Planilha da Negociação conectada · <a href="https://docs.google.com/spreadsheets/d/'+esc(c.negSheetId)+'" target="_blank" style="color:'+Co.orangeL+'">abrir</a></div>'):'')+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button onclick="__gwaVendasGerarNeg()" style="background:'+Co.gradO+';color:#fff;border:none;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer"><i class="fab fa-google"></i> '+(c.negSheetId?'Recriar / atualizar planilha':'Gerar planilha da Negociação')+'</button>'+(c.negSheetId?'<button onclick="__gwaVendasSyncNeg()" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:#fff;border-radius:10px;padding:11px 18px;font-weight:600;cursor:pointer"><i class="fas fa-rotate"></i> Atualizar agora</button>':'')+'</div><div id="negGenStatus" style="font-size:12px;color:'+Co.orangeL+';margin-top:6px"></div>')+'</div>'; }
@@ -26141,7 +26132,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   async function carregaCfg(forca){ if(cfgOk&&!forca) return;
     var a=await Promise.all([apiGet('/api/vendas_config/atual'),apiGet('/api/'+COL_CFG+'/atual')]);
     CFGV=(a[0]&&a[0].data)||CFGV||{}; var c=(a[1]&&a[1].data)||{};
-    CFG={faixas:c.faixas||{},chance:c.chance||{},vinculos:c.vinculos||{}}; cfgOk=true; nav(); }
+    CFG={faixas:c.faixas||{},chance:c.chance||{},vinculos:c.vinculos||{},apelidos:c.apelidos||{}}; cfgOk=true; nav(); }
 
   /* ───────── Google Sheets (gviz, JSONP — planilhas compartilhadas por link) ───────── */
   function gviz(id,params,tq,ms){ return new Promise(function(res,rej){
@@ -26222,9 +26213,15 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     ST.load={k:k,p:pr}; desenhaProg(); return pr; }
 
   /* ───────── nomes: liga "Thalia" ↔ "Thalia Damiao" ↔ "THALIA DAMIAO" ───────── */
+  /* mesma pessoa com nomes diferentes nas planilhas (05/12: na base de leads a Tamires aparece como "Nayna Ribeiro").
+     O gestor acrescenta outros em Ajustes do feedback › "Mesma pessoa". Chave e valor normalizados. */
+  var APELIDOS_PADRAO={'nayna ribeiro':'tamires','nayna':'tamires'};
+  function apelidos(){ var a={},c=(CFG&&CFG.apelidos)||{}; Object.keys(APELIDOS_PADRAO).forEach(function(k){ a[k]=APELIDOS_PADRAO[k]; });
+    Object.keys(c).forEach(function(k){ var kk=norm(k),v=norm(c[k]); if(kk&&v&&kk!==v) a[kk]=v; else if(kk) delete a[kk]; }); return a; }
+  function apel(nm){ var A=apelidos(),k=norm(nm),n_=0; while(A[k]&&n_<5){ k=A[k]; n_++; } return n_?k:nm; }
   function mapa(D){ if(D.mapa) return D.mapa;
     var canon={},cont={};
-    function ve(nm){ var k=norm(nm); if(!k) return; cont[k]=(cont[k]||0)+1; if(!canon[k]||String(nm).length>canon[k].length) canon[k]=bonito(nm); }
+    function ve(nm){ nm=apel(nm); var k=norm(nm); if(!k) return; cont[k]=(cont[k]||0)+1; if(!canon[k]||String(nm).length>canon[k].length) canon[k]=bonito(nm); }
     D.fin.forEach(function(x){ ve(x.cons); }); D.ano.forEach(function(x){ ve(x.cons); });
     if(D.leads) D.leads.forEach(function(x){ ve(x.cons); });
     var ks=Object.keys(canon).sort(function(a,b){ return b.split(' ').length-a.split(' ').length||b.length-a.length; }),cache={},pai={};
@@ -26232,7 +26229,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     ks.forEach(function(k){ var A=k.split(' ');
       var c=ks.filter(function(q){ if(q===k) return false; var B=q.split(' '); if(B.length<=A.length) return false; return A.every(function(t,i){ return t===B[i]; }); });
       if(c.length===1) pai[k]=pai[c[0]]||c[0]; });
-    function de(nm){ var k=norm(nm); if(!k) return ''; if(cache[k]!=null) return cache[k];
+    function de(nm){ var k=norm(apel(nm)); if(!k) return ''; if(cache[k]!=null) return cache[k];
       var r=pai[k]||(canon[k]?k:''); if(!r){ var A=k.split(' '); var c=ks.filter(function(q){ var B=q.split(' '),s=A.length<=B.length?[A,B]:[B,A]; return s[0].every(function(t,i){ return t===s[1][i]; }); });
         if(c.length) r=pai[c[0]]||c[0]; else { r=k; canon[k]=bonito(nm); } }
       return cache[k]=r; }
@@ -26333,7 +26330,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     el.innerHTML=Object.keys(ST.prog).map(function(k){ var v=ST.prog[k]; return '<div style="display:flex;gap:10px;align-items:center;padding:4px 0">'+(v==='ok'?'<span style="color:var(--fx-gn);font-weight:900">✓</span>':v==='erro'?'<span style="color:var(--fx-rd);font-weight:900">!</span>':'<span class="fbx-spin"></span>')+'<span>'+esc(k)+'</span></div>'; }).join(''); }
   function topo(depts,D){
     var p=periodo(),h='<div class="fbx-top">';
-    if(depts.length>1) h+='<div class="fbx-seg" role="tablist">'+depts.map(function(d){ return '<button data-fbdept="'+d+'" class="'+(ST.dept===d?'on':'')+'">'+DEPT_N[d]+'</button>'; }).join('')+'</div>';
+    if(depts.length>1&&!ST.travaDept) h+='<div class="fbx-seg" role="tablist">'+depts.map(function(d){ return '<button data-fbdept="'+d+'" class="'+(ST.dept===d?'on':'')+'">'+DEPT_N[d]+'</button>'; }).join('')+'</div>';
     h+='<label class="fbx-fld"><span>Período</span><select id="fbxPer">'+[['mes','Mês atual'],['mesant','Mês anterior'],['7d','Últimos 7 dias'],['30d','Últimos 30 dias'],['ano','Ano até hoje'],['custom','Escolher datas']].map(function(o){ return '<option value="'+o[0]+'"'+(ST.per===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></label>';
     h+='<div class="fbx-fld"><span>De · até</span><div class="fbx-dt"><input type="date" id="fbxA" value="'+p[0]+'"><span style="color:var(--fx-ink3)">→</span><input type="date" id="fbxB" value="'+p[1]+'"></div></div>';
     if(D&&D.consOpts) h+='<label class="fbx-fld fbx-cons"><span>Consultor</span><select id="fbxCons">'+D.consOpts+'</select></label>';
@@ -26412,25 +26409,50 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       '<p class="fbx-nt">'+(neg?'Resultado = soma do Valor Líquido das parcelas confirmadas (aba Lançamentos Flow) pela Data Confirmação. Ticket = resultado ÷ lançamentos. 1ª parcela = pagamentos que abrem um contrato novo. Contratos = cards enviados à Documentação (planilha rotativa).':'Líquido = soma do Valor Líquido das parcelas confirmadas (aba Lançamentos). Vendas = lançamentos com a 1ª parcela no período. Conversão = vendas ÷ leads recebidos. Contratos = cards enviados à Documentação (planilha rotativa).')+'</p></div>'; }
   function TPliq(P,dept){ var s=0; Object.keys(P).forEach(function(k){ if(ativo(P[k],dept)) s+=P[k].liq; }); return s; }
 
-  /* régua, ritmo e meta — comum aos dois departamentos */
+  /* tabela oficial de premiação mensal (Vendas › Ajustes): faixa e premiação pelo LÍQUIDO do mês (05/12/2026) */
+  var TAB_NEG=[{min:35000,max:44999.99,pct:5},{min:45000,max:54999.99,pct:7},{min:55000,max:64999.99,pct:8},{min:65000,max:74999.99,pct:11},{min:75000,max:84999.99,pct:13},{min:85000,max:94999.99,pct:15},{min:95000,max:104999.99,pct:17},{min:105000,max:114999.99,pct:19},{min:115000,max:999999999,pct:20}];
+  var TAB_COM=[{min:15000,max:17999.99,pct:12.5},{min:18000,max:21999.99,pct:15},{min:22000,max:24999.99,pct:18},{min:25000,max:29999.99,pct:22},{min:30000,max:34999.99,pct:23},{min:35000,max:39999.99,pct:25},{min:40000,max:44999.99,pct:26},{min:45000,max:69999.99,pct:26.5}];
+  function tabelaPrem(dept){ var c=CFGV||{},t;
+    if(dept==='negociacao') t=Number(c.tabelaNegVersao||0)>=2&&Array.isArray(c.tabelaPremiacaoNeg)&&c.tabelaPremiacaoNeg.length?c.tabelaPremiacaoNeg:TAB_NEG;
+    else t=Array.isArray(c.tabelaPremiacao)&&c.tabelaPremiacao.length?c.tabelaPremiacao:TAB_COM;
+    return t.map(function(f){ return {min:Number(f.min)||0,max:Number(f.max)||1e15,pct:Number(f.pct)||0}; }).filter(function(f){ return f.min>0; }).sort(function(x,y){ return x.min-y.min; }); }
+  /* mesma regra do painel de Vendas: o líquido cai numa faixa (de/até); fora de todas = sem premiação */
+  function faixaDe(liq,tab){ for(var i=0;i<tab.length;i++) if(liq>=tab[i].min&&liq<=tab[i].max) return {i:i,f:tab[i]}; return null; }
+  function premio(liq,tab){ var x=faixaDe(liq,tab); return x?{v:liq*x.f.pct/100,pct:x.f.pct,i:x.i}:{v:0,pct:0,i:-1}; }
+  function fp(v){ return d1(v)+'%'; }
   function regua(C,T,a,b,dept){
-    var fx=((CFG.faixas&&CFG.faixas[dept])||[]).map(Number).filter(function(v){ return v>0; }).sort(function(x,y){ return x-y; });
-    var h=hoje(),fimEf=b<h?b:h,aberto=a<=h&&b>=h,duT=uteis(a,b),duF=uteis(a,fimEf),duR=Math.max(0,duT-duF);
+    var tab=tabelaPrem(dept),umMes=a.slice(0,7)===b.slice(0,7);
+    /* "Mês atual" (do dia 1 até hoje): a projeção vai até o fim do mês, porque a premiação é do mês inteiro */
+    var h=hoje(),fimP=(umMes&&a.slice(8)==='01'&&b>=h&&h<=fimMes(a))?fimMes(a):b;
+    var fimEf=b<h?b:h,aberto=a<=h&&fimP>=h,duT=uteis(a,fimP),duF=uteis(a,fimEf),duR=Math.max(0,duT-duF);
     var porDia=duF?C.liq/duF:0,ritmo=aberto?porDia*duT:C.liq;
-    var lider=T.lider;
-    var marks=fx.length?fx.map(function(v){ return {v:v,l:v>=1000?d1(v/1000)+'k':n(v)}; })
+    var lider=T.lider,usaTab=!!(tab.length&&umMes);
+    var marks=usaTab?tab.map(function(f){ return {v:f.min,l:fp(f.pct)+' · '+(f.min>=1000?d1(f.min/1000)+'k':n(f.min))}; })
       :[{v:T.mLiq,l:'média do time'},{v:lider&&lider.k!==C.k?lider.liq:0,l:'1º lugar'}].filter(function(m){ return m.v>0; }).sort(function(x,y){ return x.v-y.v; });
-    var prox=marks.filter(function(m){ return m.v>C.liq; })[0],faixaAt=fx.filter(function(v){ return v<=C.liq; }).pop();
-    var rMax=Math.max(C.liq*1.06,(marks.length?marks[marks.length-1].v:0)*1.08,1);
-    var alvo=prox?(fx.length?mo(prox.v):prox.l==='1º lugar'?'o 1º lugar':'a média do time'):'',falta=prox?prox.v-C.liq:0;
-    var dLiq=null;
+    /* na régua, só as faixas até 2 acima da atual/do ritmo, para não espremer */
+    if(usaTab){ var at=faixaDe(C.liq,tab),pr=faixaDe(ritmo,tab),lim=Math.max(at?at.i:-1,pr?pr.i:-1)+2; marks=marks.slice(0,Math.max(3,lim+1)); }
+    var prox=marks.filter(function(m){ return m.v>C.liq; })[0];
+    var P=usaTab?premio(C.liq,tab):null,PR=usaTab?premio(ritmo,tab):null;
+    var proxF=usaTab?tab.filter(function(f){ return f.min>C.liq; })[0]:null;
+    var rMax=Math.max(C.liq*1.06,ritmo*1.04,(marks.length?marks[marks.length-1].v:0)*1.08,1);
+    var alvo=prox?(prox.l==='1º lugar'?'o 1º lugar':'a média do time'):'',falta=prox?prox.v-C.liq:0;
     var r='<div class="fbx-ruler"><div class="fbx-rt"><i style="width:'+Math.min(100,C.liq/rMax*100).toFixed(1)+'%"></i></div>'+marks.map(function(m){ return '<span class="fbx-mk'+(C.liq>=m.v?' ok':'')+'" style="left:'+(m.v/rMax*100).toFixed(1)+'%"><b></b><em>'+esc(m.l)+'</em></span>'; }).join('')+'</div>';
-    var mini='<div class="fbx-3"><div class="fbx-mini"><div class="fbx-kl">Por dia útil trabalhado</div><b class="num">'+mo(porDia)+'</b><small>'+n(duF)+' de '+n(duT)+' dias úteis do período</small></div>'+
-      '<div class="fbx-mini"><div class="fbx-kl">'+(aberto?'No ritmo atual, fecha em':'Fechou o período em')+'</div><b class="num">'+mo(ritmo)+'</b><small>'+(aberto?'mantendo a média por dia útil até '+dc(b):'período encerrado')+'</small></div>'+
-      '<div class="fbx-mini'+(prox?' hi':'')+'">'+(prox?'<div class="fbx-kl">Para chegar em '+esc(alvo)+'</div><b class="num">'+(aberto&&duR?mo(falta/duR)+'/dia':mo(falta))+'</b><small>faltam '+mo(falta)+(aberto&&duR?' em '+n(duR)+' dia'+(duR===1?' útil':'s úteis'):'')+'</small>'
-        :'<div class="fbx-kl">Meta</div><b class="num">'+(fx.length?'Última faixa batida':'No topo da régua')+'</b><small>'+(fx.length?'parabéns!':'melhor resultado do time no período')+'</small>')+'</div></div>';
-    var nota=fx.length?'Régua pela tabela de premiação da '+DEPT_N[dept]+' ('+fx.map(function(v){ return mo(v); }).join(' · ')+').':'Régua automática: média de resultado por consultor do time ('+mo(T.mLiq)+') e o 1º lugar do período. O gestor pode cadastrar as faixas de premiação em "Ajustes do feedback".';
-    return {html:(marks.length?r:'')+mini+'<p class="fbx-nt">'+nota+'</p>',fx:fx,faixaAt:faixaAt,porDia:porDia,ritmo:ritmo,duT:duT,duF:duF,duR:duR,aberto:aberto,prox:prox,falta:falta}; }
+    var mini='<div class="fbx-3">';
+    if(usaTab){
+      mini+='<div class="fbx-mini hi"><div class="fbx-kl">Premiação hoje</div><b class="num">'+mo2(P.v)+'</b><small>'+(P.i>=0?fp(P.pct)+' sobre '+mo(C.liq)+' de líquido':C.liq<tab[0].min?'abaixo da 1ª faixa ('+mo(tab[0].min)+' de líquido)':'fora das faixas da tabela')+'</small></div>'+
+        '<div class="fbx-mini"><div class="fbx-kl">'+(aberto?'No ritmo atual, fecha o mês com':'Fechou o mês com')+'</div><b class="num">'+mo2(PR.v)+'</b><small>'+(aberto?mo(ritmo)+' de líquido ('+mo(porDia)+' por dia útil)'+(PR.i>=0?' · faixa de '+fp(PR.pct):''):'período encerrado')+'</small></div>'+
+        '<div class="fbx-mini">'+(proxF?'<div class="fbx-kl">Para subir para '+fp(proxF.pct)+'</div><b class="num">'+(aberto&&duR?mo((proxF.min-C.liq)/duR)+'/dia':mo(proxF.min-C.liq))+'</b><small>faltam '+mo(proxF.min-C.liq)+' de líquido'+(aberto&&duR?' em '+n(duR)+' dia'+(duR===1?' útil':'s úteis'):'')+' · a premiação passa a ser '+mo2(proxF.min*proxF.pct/100)+' ou mais</small>'
+          :'<div class="fbx-kl">Faixa</div><b class="num">Última faixa 🏆</b><small>'+fp(tab[tab.length-1].pct)+' sobre o líquido</small>')+'</div>';
+    } else {
+      mini+='<div class="fbx-mini"><div class="fbx-kl">Por dia útil trabalhado</div><b class="num">'+mo(porDia)+'</b><small>'+n(duF)+' de '+n(duT)+' dias úteis do período</small></div>'+
+        '<div class="fbx-mini"><div class="fbx-kl">'+(aberto?'No ritmo atual, fecha em':'Fechou o período em')+'</div><b class="num">'+mo(ritmo)+'</b><small>'+(aberto?'mantendo a média por dia útil até '+dc(fimP):'período encerrado')+'</small></div>'+
+        '<div class="fbx-mini'+(prox?' hi':'')+'">'+(prox?'<div class="fbx-kl">Para chegar em '+esc(alvo)+'</div><b class="num">'+(aberto&&duR?mo(falta/duR)+'/dia':mo(falta))+'</b><small>faltam '+mo(falta)+(aberto&&duR?' em '+n(duR)+' dia'+(duR===1?' útil':'s úteis'):'')+'</small>'
+          :'<div class="fbx-kl">Posição</div><b class="num">No topo da régua</b><small>melhor resultado do time no período</small>')+'</div>';
+    }
+    mini+='</div>';
+    var nota=usaTab?'Tabela oficial de premiação mensal da '+DEPT_N[dept]+' (Vendas › Ajustes): a faixa é definida pelo <b>valor líquido</b> do mês e a premiação é o <b>líquido × % da faixa</b>. Aqui o líquido vem da planilha financeira ('+(dept==='negociacao'?'Lançamentos Flow':'Lançamentos')+'); o valor oficial é o do painel de Vendas.'
+      :(tab.length?'A premiação é mensal: escolha um período dentro de um mês só (ex.: "Mês atual") para ver a faixa e a premiação. ':'')+'Régua do período: média de líquido por consultor do time ('+mo(T.mLiq)+') e o 1º lugar.';
+    return {html:(marks.length?r:'')+mini+'<p class="fbx-nt">'+nota+'</p>',usaTab:usaTab,tab:tab,P:P,PR:PR,proxF:proxF,porDia:porDia,ritmo:ritmo,duT:duT,duF:duF,duR:duR,aberto:aberto,prox:prox,falta:falta}; }
   function posicao(D,S,T,ck,RK){
     var ordem=function(f){ return T.lista.filter(function(o){ return f(o)!=null; }).sort(function(x,y){ return f(y)-f(x); }); };
     var pos=function(k){ var L=ordem(RK[k].f),i=L.findIndex(function(o){ return o.k===ck; }); return {i:i,L:L}; };
@@ -26497,21 +26519,21 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     if(venc.length){ gaps.push(n(venc.length)+' parcela(s) a vencer/pendentes já passaram do vencimento ('+mo(venc.reduce(function(q,x){ return q+x.v; },0))+').'); dir.push('Cobrar hoje as <b>'+n(venc.length)+' parcelas vencidas</b> da lista de pendências (abaixo).'); }
     else if(pend.length) dir.push('Acompanhar as '+n(pend.length)+' parcelas a vencer ('+mo(pendV)+') para não virarem atraso.');
     if(C.cont<T.mCont*0.7&&T.mCont>=1){ gaps.push('Enviou '+n(C.cont)+' contrato(s) à Documentação; a média do time é '+d1(T.mCont)+'.'); dir.push('Fechar mais contratos novos: a média do time é '+d1(T.mCont)+' no período e você está em '+n(C.cont)+'.'); }
-    if(R.prox&&R.aberto&&R.duR) dir.unshift('Fazer <b>'+mo(R.falta/R.duR)+' por dia útil</b> nos próximos '+n(R.duR)+' dias para chegar em '+(R.fx.length?mo(R.prox.v):R.prox.l)+'.');
+    if(R.prox&&R.aberto&&R.duR) dir.unshift(R.usaTab&&R.proxF?'Fazer <b>'+mo((R.proxF.min-C.liq)/R.duR)+' de líquido por dia útil</b> nos próximos '+n(R.duR)+' dias para subir para a faixa de '+fp(R.proxF.pct)+' da premiação.':'Fazer <b>'+mo(R.falta/R.duR)+' por dia útil</b> nos próximos '+n(R.duR)+' dias para chegar em '+R.prox.l+'.');
     if(!dir.length) dir.push('Manter o ritmo: os indicadores estão na média do time ou acima. Foco em novos contratos e no ticket.');
     var resumo='<b>'+esc(pri)+'</b> recebeu <b>'+mo(C.liq)+'</b> em '+n(C.lanc)+' lançamento'+(C.lanc===1?'':'s')+(dLiq!=null?' ('+(dLiq>=0?'+':'')+d1(dLiq)+'% vs. período anterior)':'')+', '+pc(C.liq,T.liq)+' do time.'+
       (fortes[0]?'<br><span class="fbx-gn">Destaque:</span> '+fortes[0]:'')+(gaps[0]?'<br><span class="fbx-rd">Atenção:</span> '+gaps[0]:'');
-    var tags=(pLiq.i>=0?'<span class="fbx-tag o">'+(pLiq.i+1)+'º de '+pLiq.L.length+' em resultado</span>':'')+'<span class="fbx-tag">'+(R.fx.length?(R.faixaAt?'faixa '+mo(R.faixaAt):'abaixo da 1ª faixa'):'média do time '+mo(T.mLiq))+'</span>'+
+    var tags=(pLiq.i>=0?'<span class="fbx-tag o">'+(pLiq.i+1)+'º de '+pLiq.L.length+' em resultado</span>':'')+'<span class="fbx-tag">'+(R.usaTab?(R.P.i>=0?'faixa de '+fp(R.P.pct)+' · premiação '+mo(R.P.v):'abaixo da 1ª faixa'):'média do time '+mo(T.mLiq))+'</span>'+
       (dLiq!=null?'<span class="fbx-tag '+(dLiq>=0?'g':'r')+'">'+(dLiq>=0?'↑':'↓')+' '+d1(Math.abs(dLiq))+'% vs anterior</span>':'');
     var H=[cabecalho(nome,'negociacao',a,b,tags,resumo)];
     H.push('<div class="fbx-kpis" style="margin-bottom:12px">'+
       kpi('Resultado',mo(C.liq),n(C.lanc)+' lançamentos · ticket '+(C.tk==null?'—':mo(C.tk))+'<br>'+pc(C.liq,T.liq)+' do time · média '+mo(T.mLiq),'hl')+
       kpi('Posição',pLiq.i>=0?(pLiq.i+1)+'º <span style="font-size:14px;font-weight:700">de '+pLiq.L.length+'</span>':'—',pLiq.i>0?'faltam '+mo(pLiq.L[pLiq.i-1].liq-C.liq)+' para o '+pLiq.i+'º':pLiq.i===0?'lidera o time 🏆':'')+
-      kpi('Potencial do período',mo(R.ritmo),R.aberto?'no ritmo de '+mo(R.porDia)+' por dia útil':'período encerrado')+
+      (R.usaTab?kpi('Premiação do mês',mo(R.P.v),R.P.i>=0?fp(R.P.pct)+' do líquido · no ritmo: '+mo(R.PR.v):'abaixo da 1ª faixa · no ritmo: '+mo(R.PR.v)):kpi('Potencial do período',mo(R.ritmo),R.aberto?'no ritmo de '+mo(R.porDia)+' por dia útil':'período encerrado'))+
       kpi('Contratos enviados',n(C.cont),'para a Documentação · time '+d1(T.mCont)+' por consultor')+
       kpi('Parcelas a vencer',n(pend.length),pend.length?mo(pendV)+(venc.length?' · <b style="color:var(--fx-rd)">'+n(venc.length)+' vencida(s)</b>':''):'nada pendente na planilha')+'</div>');
     H.push('<div class="fbx-grid">');
-    H.push('<div class="fbx-card w">'+sec('Resultado × '+(R.fx.length?'faixa de premiação':'time'),'','Valor líquido recebido no período comparado com a régua.')+
+    H.push('<div class="fbx-card w">'+sec('Resultado × '+(R.usaTab?'premiação':'time'),'','Valor líquido no período comparado com a régua.')+
       '<div class="fbx-kl">Valor líquido recebido</div><div class="fbx-big num">'+mo2(C.liq)+'</div>'+(dLiq!=null?'<div class="fbx-d '+(dLiq>=0?'g':'r')+'">'+(dLiq>=0?'↑':'↓')+' '+d1(Math.abs(dLiq))+'% vs. período anterior ('+mo(Cp.liq)+')</div>':'')+R.html+'</div>');
     H.push('<div class="fbx-card w">'+sec('Panorama × período anterior e × time','','Seta verde = melhorou. "time" = média por consultor no mesmo período.')+'<div class="fbx-kg">'+
       kk('Resultado',mo(C.liq),dl(C.liq,Cp.liq,mo)+vsTime(C.liq,T.mLiq,mo))+
@@ -26604,21 +26626,21 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     if(semTab){ gaps.push(n(semTab)+' lead(s) trabalhados sem tabulação.'); dir.push('Tabular os '+n(semTab)+' leads trabalhados sem tabulação.'); }
     if(perdT>=10&&perdR/perdT>=0.4){ gaps.push(pc(perdR,perdT)+' das perdas poderiam ser revertidas no atendimento.'); dir.push('Reforçar as tentativas de contato: '+n(perdR)+' leads ficaram em "não atende" ou foram para o discador.'); }
     if(dLiq!=null&&dLiq<-3) gaps.push('Líquido '+d1(-dLiq)+'% menor que no período anterior.');
-    if(R.prox&&R.aberto&&R.duR) dir.unshift('Fazer <b>'+mo(R.falta/R.duR)+' por dia útil</b> nos próximos '+n(R.duR)+' dias para chegar em '+(R.fx.length?mo(R.prox.v):R.prox.l)+'.');
+    if(R.prox&&R.aberto&&R.duR) dir.unshift(R.usaTab&&R.proxF?'Fazer <b>'+mo((R.proxF.min-C.liq)/R.duR)+' de líquido por dia útil</b> nos próximos '+n(R.duR)+' dias para subir para a faixa de '+fp(R.proxF.pct)+' da premiação.':'Fazer <b>'+mo(R.falta/R.duR)+' por dia útil</b> nos próximos '+n(R.duR)+' dias para chegar em '+R.prox.l+'.');
     if(!dir.length) dir.push('Manter o ritmo e a conversão: os indicadores estão na média do time ou acima.');
     var resumo='<b>'+esc(pri)+'</b> fechou <b>'+n(C.vendas)+' venda'+(C.vendas===1?'':'s')+'</b> e <b>'+mo(C.liq)+'</b> de líquido'+(dLiq!=null?' ('+(dLiq>=0?'+':'')+d1(dLiq)+'% vs. período anterior)':'')+'.'+
       (acima[0]?'<br><span class="fbx-gn">Destaque:</span> conversão '+esc(acima[0].c)+' em '+p1(acima[0].conv)+', acima do time ('+p1(acima[0].meta)+').':'')+
       (abaixo[0]?'<br><span class="fbx-rd">Atenção:</span> conversão '+esc(abaixo[0].c)+' em '+p1(abaixo[0].conv)+', abaixo do time ('+p1(abaixo[0].meta)+').':'');
-    var tags=(pLiq.i>=0?'<span class="fbx-tag o">'+(pLiq.i+1)+'º de '+pLiq.L.length+' em líquido</span>':'')+'<span class="fbx-tag">'+(R.fx.length?(R.faixaAt?'faixa '+mo(R.faixaAt):'abaixo da 1ª faixa'):'média do time '+mo(T.mLiq))+'</span>'+(dLiq!=null?'<span class="fbx-tag '+(dLiq>=0?'g':'r')+'">'+(dLiq>=0?'↑':'↓')+' '+d1(Math.abs(dLiq))+'% vs anterior</span>':'');
+    var tags=(pLiq.i>=0?'<span class="fbx-tag o">'+(pLiq.i+1)+'º de '+pLiq.L.length+' em líquido</span>':'')+'<span class="fbx-tag">'+(R.usaTab?(R.P.i>=0?'faixa de '+fp(R.P.pct)+' · premiação '+mo(R.P.v):'abaixo da 1ª faixa'):'média do time '+mo(T.mLiq))+'</span>'+(dLiq!=null?'<span class="fbx-tag '+(dLiq>=0?'g':'r')+'">'+(dLiq>=0?'↑':'↓')+' '+d1(Math.abs(dLiq))+'% vs anterior</span>':'');
     var H=[cabecalho(nome,'comercial',a,b,tags,resumo)];
     H.push('<div class="fbx-kpis" style="margin-bottom:12px">'+
       kpi('Valor líquido',mo(C.liq),n(C.vendas)+' vendas · ticket '+(C.tkV==null?'—':mo(C.tkV))+'<br>'+pc(C.liq,T.liq)+' do time · média '+mo(T.mLiq),'hl')+
       kpi('Conversão',p1(C.conv),n(C.leads)+' leads recebidos · time '+p1(T.conv))+
-      kpi('Posição',pLiq.i>=0?(pLiq.i+1)+'º <span style="font-size:14px;font-weight:700">de '+pLiq.L.length+'</span>':'—',pLiq.i>0?'faltam '+mo(pLiq.L[pLiq.i-1].liq-C.liq)+' para o '+pLiq.i+'º':pLiq.i===0?'lidera o time 🏆':'')+
+      (R.usaTab?kpi('Premiação do mês',mo(R.P.v),R.P.i>=0?fp(R.P.pct)+' do líquido · no ritmo: '+mo(R.PR.v):'abaixo da 1ª faixa · no ritmo: '+mo(R.PR.v)):kpi('Posição',pLiq.i>=0?(pLiq.i+1)+'º <span style="font-size:14px;font-weight:700">de '+pLiq.L.length+'</span>':'—',pLiq.i>0?'faltam '+mo(pLiq.L[pLiq.i-1].liq-C.liq)+' para o '+pLiq.i+'º':pLiq.i===0?'lidera o time 🏆':''))+
       kpi('Carteira (valor esperado)',mo(cartV),n(cart.length)+' leads abertos · '+n(parados)+' parados')+
       kpi('Contratos enviados',n(C.cont),'para a Documentação · time '+d1(T.mCont))+'</div>');
     H.push('<div class="fbx-grid">');
-    H.push('<div class="fbx-card w">'+sec('Resultado × '+(R.fx.length?'faixa de premiação':'time'))+'<div class="fbx-kl">Valor líquido</div><div class="fbx-big num">'+mo2(C.liq)+'</div>'+(dLiq!=null?'<div class="fbx-d '+(dLiq>=0?'g':'r')+'">'+(dLiq>=0?'↑':'↓')+' '+d1(Math.abs(dLiq))+'% vs. período anterior ('+mo(Cp.liq)+')</div>':'')+R.html+'</div>');
+    H.push('<div class="fbx-card w">'+sec('Resultado × '+(R.usaTab?'premiação':'time'),'','Valor líquido no período comparado com a régua.')+'<div class="fbx-kl">Valor líquido</div><div class="fbx-big num">'+mo2(C.liq)+'</div>'+(dLiq!=null?'<div class="fbx-d '+(dLiq>=0?'g':'r')+'">'+(dLiq>=0?'↑':'↓')+' '+d1(Math.abs(dLiq))+'% vs. período anterior ('+mo(Cp.liq)+')</div>':'')+R.html+'</div>');
     H.push('<div class="fbx-card w">'+sec('Panorama × período anterior e × time','','Seta verde = melhorou. "time" = média por consultor no mesmo período.')+'<div class="fbx-kg">'+
       kk('Vendas',n(C.vendas),dl(C.vendas,Cp.vendas,n)+vsTime(C.vendas,T.mVendas,d1))+
       kk('Ticket médio',C.tkV==null?'—':mo(C.tkV),dl(C.tkV,Cp.tkV,mo)+vsTime(C.tkV,T.tkV,mo),'Valor das vendas (parcela × vezes) ÷ vendas.')+
@@ -26656,16 +26678,17 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
 
   /* ───────── ajustes (gestor) ───────── */
   function ajustes(D,dept){
-    var fx=((CFG.faixas&&CFG.faixas[dept])||[]).join(', ');
     var us=(window._usersCache||[]).filter(function(u){ return u&&(deptDoUser(u)===dept); }).sort(function(x,y){ return String(x.nome||x.login).localeCompare(String(y.nome||y.login),'pt-BR'); });
     var M=mapa(D),nomes=Object.keys(M.canon).map(function(k){ return M.de(k); }).filter(function(k,i,arr){ return arr.indexOf(k)===i; }).map(function(k){ return nomeDe(D,k); }).sort(function(x,y){ return x.localeCompare(y,'pt-BR'); });
     var vinc='';
     if(us.length) vinc='<div class="fbx-kl" style="margin-top:6px">Vínculo usuário ↔ nome na planilha</div><p class="fbx-sub" style="margin-top:4px">Quando o nome do cadastro não bate com o da planilha, escolha aqui. "Automático" usa o nome do cadastro.</p><div class="fbx-cfgg">'+
       us.map(function(u){ var L=LG(u),v=CFG.vinculos[L]||'',auto=(function(){ var sv=window.currentUser; try{ window.currentUser=u; var cv=CFG.vinculos[L]; delete CFG.vinculos[L]; var r=meuK(D); if(cv) CFG.vinculos[L]=cv; return r; }finally{ window.currentUser=sv; } })();
         return '<label>'+esc(bonito(u.nome||L))+' <span style="color:var(--fx-ink3)">('+esc(L)+')</span><select data-fbvinc="'+esc(L)+'"><option value="">Automático'+(auto?' → '+esc(nomeDe(D,auto)):' (não achou)')+'</option>'+nomes.map(function(x){ return '<option'+(norm(x)===norm(v)?' selected':'')+'>'+esc(x)+'</option>'; }).join('')+'</select></label>'; }).join('')+'</div>';
-    return '<details class="fbx-card fbx-noprint" style="margin-top:12px"><summary>Ajustes do feedback · '+DEPT_N[dept]+' (gestor)</summary><div class="fbx-cfgg"><label>Faixas de premiação da '+DEPT_N[dept]+' em R$ (separadas por vírgula — vazio = régua automática pela média do time)<input id="fbxFx" value="'+esc(fx)+'" placeholder="ex.: 25000, 35000, 50000"></label>'+
+    return '<details class="fbx-card fbx-noprint" style="margin-top:12px"><summary>Ajustes do feedback · '+DEPT_N[dept]+' (gestor)</summary><p class="fbx-sub" style="margin-top:12px">As faixas de premiação vêm da tabela oficial em <b>Vendas › Ajustes</b> (faixa e cálculo pelo líquido).</p><div class="fbx-cfgg">'+
       (dept==='comercial'?ABERTAS.map(function(f){ return '<label>Chance de fechar em "'+esc(f)+'" (%)<input type="number" min="0" max="100" data-fbch="'+esc(f)+'" value="'+esc((CFG.chance&&CFG.chance[f]!=null)?CFG.chance[f]:CHANCE[f])+'"></label>'; }).join(''):'')+'</div>'+vinc+
-      '<button class="fbx-btn sm or" id="fbxCfgSalva">Salvar ajustes</button> <span id="fbxCfgMsg" style="font-size:12px;color:var(--fx-ink2)"></span></details>'; }
+      '<div class="fbx-kl" style="margin-top:6px">Mesma pessoa com nomes diferentes nas planilhas</div><p class="fbx-sub" style="margin-top:4px">Uma linha por pessoa, no formato <b>nome que aparece = nome certo</b>. Ex.: <i>Nayna Ribeiro = Tamires</i> (já vem por padrão).</p>'+
+      '<textarea id="fbxApel" class="fbx-obs" style="min-height:70px" placeholder="Nayna Ribeiro = Tamires">'+esc(Object.keys(CFG.apelidos||{}).map(function(k){ return k+' = '+CFG.apelidos[k]; }).join('\n'))+'</textarea>'+
+      '<button class="fbx-btn sm or" id="fbxCfgSalva" style="margin-top:10px">Salvar ajustes</button> <span id="fbxCfgMsg" style="font-size:12px;color:var(--fx-ink2)"></span></details>'; }
 
   /* ───────── eventos ───────── */
   function liga(depts){
@@ -26691,14 +26714,15 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var ci=document.getElementById('fbxCiente'); if(ci) ci.onclick=async function(){ var o=Object.assign({},ST.obs[id]||{}); o.cienteEm=Date.now(); o.cientePor=LG();
       ci.disabled=true; var ok=await apiPut(COL_OBS,id,o); if(ok){ ST.obs[id]=o; if(typeof toast==='function') toast('Obrigado! O gestor vai ver que você leu.'); render(); } else { ci.disabled=false; if(typeof toast==='function') toast('Não consegui salvar. Tente de novo.','error'); } };
     var cs=document.getElementById('fbxCfgSalva'); if(cs) cs.onclick=async function(){
-      var fx=String(document.getElementById('fbxFx').value||'').split(/[;,\s]+/).map(function(v){ return +String(v).replace(/\./g,'').replace(/[^\d]/g,''); }).filter(function(v){ return v>0; });
+      
       var cur=await apiGet('/api/'+COL_CFG+'/atual'),c=(cur&&cur.data)||{};
-      c.faixas=c.faixas||{}; c.faixas[dept]=fx; c.chance=c.chance||{}; c.vinculos=c.vinculos||{};
+      c.chance=c.chance||{}; c.vinculos=c.vinculos||{};
       document.querySelectorAll('[data-fbch]').forEach(function(i){ var v=+i.value; if(isFinite(v)&&v>=0&&v<=100) c.chance[i.dataset.fbch]=v; });
       document.querySelectorAll('[data-fbvinc]').forEach(function(s){ if(s.value) c.vinculos[s.dataset.fbvinc]=s.value; else delete c.vinculos[s.dataset.fbvinc]; });
+      var ap={}; String((document.getElementById('fbxApel')||{}).value||'').split(/\n+/).forEach(function(l){ var p=l.split('='); if(p.length===2&&p[0].trim()&&p[1].trim()) ap[p[0].trim()]=p[1].trim(); }); c.apelidos=ap;
       c.atualizadoEm=Date.now(); c.atualizadoPor=LG();
       var m=document.getElementById('fbxCfgMsg'); if(m) m.textContent='salvando…';
-      var ok=await apiPut(COL_CFG,'atual',c); if(ok){ CFG={faixas:c.faixas,chance:c.chance,vinculos:c.vinculos}; if(typeof toast==='function') toast('Ajustes do feedback salvos'); render(); } else if(m) m.textContent='Não consegui salvar.'; }; }
+      var ok=await apiPut(COL_CFG,'atual',c); if(ok){ CFG={faixas:c.faixas||{},chance:c.chance,vinculos:c.vinculos,apelidos:c.apelidos||{}}; Object.keys(ST.D).forEach(function(k){ if(ST.D[k]) ST.D[k].mapa=null; }); if(typeof toast==='function') toast('Ajustes do feedback salvos'); render(); } else if(m) m.textContent='Não consegui salvar.'; }; }
 
   /* PDF: copia o feedback para um host fora do portal e imprime só ele (A4 em pé) */
   function imprime(){
@@ -26714,22 +26738,21 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     function fim(){ if(feito) return; feito=true; document.body.classList.remove('fbx-print'); hst.innerHTML=''; st.textContent=''; document.title=tit; window.removeEventListener('afterprint',fim); }
     window.addEventListener('afterprint',fim); setTimeout(function(){ window.print(); setTimeout(fim,1500); },200); }
 
-  /* ───────── aba na intranet ───────── */
-  function temAcessoNav(){ var u=U(); if(!u||!LG()) return false; if(adm()) return true; return !!deptDoUser(u); }
-  function nav(){ var a=document.getElementById('navFeedback'); if(a) a.classList.toggle('nav-hidden',!temAcessoNav()); }
-  function abre(el){
-    document.querySelectorAll('.mc-tab').forEach(function(t){ t.classList.remove('active'); });
-    document.querySelectorAll('.mc-nav__item').forEach(function(n_){ n_.classList.remove('active'); });
-    var t=document.getElementById('tab-feedback'); if(t) t.classList.add('active');
-    var nv=el||document.getElementById('navFeedback'); if(nv) nv.classList.add('active');
-    window.scrollTo({top:0,behavior:'smooth'}); render(); }
-  window.gwaFeedbackAbrir=abre; window.gwaFeedbackRender=render;
-  function instala(){
-    if(typeof window.goTab==='function'&&!window.goTab.__fbx){ var g0=window.goTab; var g1=function(name,el){ if(name==='feedback') return abre(el); return g0.apply(this,arguments); }; g1.__fbx=true; window.goTab=g1; try{ goTab=g1; }catch(e){} }
-    if(typeof window.applyNavFilter==='function'&&!window.applyNavFilter.__fbx){ var f0=window.applyNavFilter; var f1=function(){ var r=f0.apply(this,arguments); try{ nav(); carregaCfg(); }catch(e){} return r; }; f1.__fbx=true; window.applyNavFilter=f1; try{ applyNavFilter=f1; }catch(e){} }
-    nav(); }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',instala); else instala();
-  setTimeout(instala,1500);
+  /* ───────── dentro do painel de Vendas (aba "Feedback") ───────── */
+  /* O painel chama gwaFeedbackNoPainel(body, dept) — dept = departamento escolhido no cabeçalho de Vendas
+     ('comercial' | 'negociacao' | 'consolidado'). No consolidado (ou sem seletor) aparecem os botões Comercial/Negociação. */
+  function nav(){}
+  window.gwaFeedbackNoPainel=function(body,dept,forca){
+    if(!body) return;
+    ST.travaDept=(dept==='comercial'||dept==='negociacao')?dept:'';
+    if(ST.travaDept&&ST.dept!==ST.travaDept){ ST.dept=ST.travaDept; ST.cons=''; }
+    var ja=body.querySelector('#fbxRoot .fbx');
+    /* o painel de Vendas se redesenha sozinho quando entra venda nova: não apaga o feedback aberto */
+    if(ja&&!forca&&body.__fbxDept===ST.dept) return;
+    body.__fbxDept=ST.dept;
+    body.innerHTML='<div id="fbxRoot" style="padding:2px 0 10px"></div>';
+    render(); };
+  window.gwaFeedbackRender=render;
 })();
 
 </script>
