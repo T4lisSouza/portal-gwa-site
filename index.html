@@ -11634,7 +11634,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function norm(s){ return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim(); }
   function usuarios(){ try{ if(typeof getUsers==='function'){ var g=getUsers(); if(g&&g.length) return g; } }catch(e){} return window._usersCache||[]; }
   function usuarioPorLogin(l){ var L=norm(l); var us=usuarios(); for(var i=0;i<us.length;i++){ if(norm(loginU(us[i]))===L) return us[i]; } return null; }
-  function nomeDoLogin(l){ var u=usuarioPorLogin(l); return u?(u.nome||u.login):l; }
+  function nomeDoLogin(l){ var u=usuarioPorLogin(l); return nomeBonito(u?(u.nome||u.login):l); }
 
   /* ---------------- tipos ---------------- */
   var TIPOS={
@@ -11664,9 +11664,34 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function extras(t){ var ce=_cfg&&_cfg.camposExtra; if(!ce) return []; if(Array.isArray(ce)) return (t||_tipo)==='defesa'?ce:[]; return ce[t||_tipo]||[]; }
   function campos(t){ return TIPOS[t||_tipo].campos.concat(extras(t||_tipo)); }
   var _limpos={}, _limposN={};
+  var _todos={}, _todosN={}, _eqVer=0, _limposV={};
+  function regsTodos(t){ t=t||_tipo; var a=_regs[t]||[];
+    if(_todosN[t]!==a.length || !_todos[t]){ _todos[t]=dedupLista(t,a); _todosN[t]=a.length; }
+    return _todos[t]; }
+  /* 05/12: so a equipe de Documentacao entra nas listas e relatorios; os outros ficam no perfil do cliente */
   function regs(t){ t=t||_tipo; var a=_regs[t]||[];
-    if(_limposN[t]!==a.length || !_limpos[t]){ _limpos[t]=dedupLista(t,a); _limposN[t]=a.length; }
+    if(_limposN[t]!==a.length || !_limpos[t] || _limposV[t]!==_eqVer){ _limpos[t]=regsTodos(t).filter(daEquipe); _limposN[t]=a.length; _limposV[t]=_eqVer; }
     return _limpos[t]; }
+  /* ---------- equipe de Documentacao ---------- */
+  var _impNomes=null, _impN=-1;
+  function nomesImport(){ var n=0; ORDEM.forEach(function(t){ n+=(_regs[t]||[]).length; });
+    if(_impNomes && _impN===n) return _impNomes; _impNomes={}; _impN=n;
+    ORDEM.forEach(function(t){ (_regs[t]||[]).forEach(function(r){ if(r && r.origem==='import' && (r.consultorNome||r.consultor)) _impNomes[norm(canonConsultor(r.consultorNome||r.consultor))]=1; }); });
+    return _impNomes; }
+  function chaveEquipe(nome){ var c=canonConsultor(nome); var us=usuarios(); for(var i=0;i<us.length;i++){ if(mesmoConsultor(c, us[i].nome||us[i].login)) return loginU(us[i]); } return 'N:'+norm(c); }
+  function equipeManual(){ return (_cfg&&_cfg.equipeManual)||{}; }
+  var _eqCache={};
+  function nomeNaEquipe(nome){ if(!norm(nome)) return false;
+    var k=chaveEquipe(nome), m=equipeManual();
+    if(m[k]===true) return true; if(m[k]===false) return false;
+    var ac=acessos()[k]; if(ac && ac.nivel && k!=='TESTE') return true;
+    return !!nomesImport()[norm(canonConsultor(nome))]; }
+  function daEquipe(r){ var n=(r&&(r.consultorNome||r.consultor))||''; var k=norm(n)+'#'+_eqVer; if(_eqCache[k]===undefined) _eqCache[k]=nomeNaEquipe(n); return _eqCache[k]; }
+  function mudouEquipe(){ _eqVer++; _eqCache={}; _impNomes=null; }
+  /* 05/12: nomes com inicial maiuscula (Samara Rocha, July, Ana da Silva) */
+  function nomeBonito(s){ s=String(s==null?'':s).trim().replace(/\s+/g,' '); if(!s) return s; if(/^\(.*\)$/.test(s)) return s;
+    var min={da:1,de:1,di:1,do:1,du:1,das:1,dos:1,e:1};
+    return s.split(' ').map(function(w,i){ var l=w.toLocaleLowerCase('pt-BR'); if(i>0 && min[l]) return l; return l.split('-').map(function(p){ return p.charAt(0).toLocaleUpperCase('pt-BR')+p.slice(1); }).join('-'); }).join(' '); }
   function regsBrutos(t){ return _regs[t||_tipo]||[]; }
   function invalidaCache(t){ if(t){ delete _limpos[t]; delete _limposN[t]; } else { _limpos={}; _limposN={}; } }
   /* mantem UMA copia de cada registro; prefere a planilha do proprio consultor */
@@ -11709,7 +11734,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     if(_canonC[k]!==undefined) return _canonC[k];
     var achou=''; for(var i=0;i<us.length;i++){ var n=us[i].nome||us[i].login; if(mesmoConsultor(nome,n)){ achou=n; break; } }
     if(!achou){ var vistos=Object.keys(_canonC); for(var v=0;v<vistos.length;v++){ if(mesmoConsultor(k,vistos[v])){ achou=_canonC[vistos[v]]; break; } } }
-    _canonC[k]=achou||String(nome).trim(); return _canonC[k]; }
+    _canonC[k]=nomeBonito(achou||String(nome).trim()); return _canonC[k]; }
   function consultorDe(r){ return canonConsultor(r.consultorNome||r.consultor||''); }
   function regDeLogin(r,login){ return mesmoConsultor(r.consultorNome||r.consultor, nomeDoLogin(login)) || mesmoConsultor(r.consultor, login); }
   function loginDoRegistro(r){ var us=usuarios(); for(var i=0;i<us.length;i++){ if(mesmoConsultor(r.consultorNome||r.consultor, us[i].nome||us[i].login)) return loginU(us[i]); } return ''; }
@@ -11724,6 +11749,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   async function loadCfg(){ try{ var r=await fetch(base()+'/api/doc_config/atual',{headers:H()}); if(r.ok){ var j=await r.json(); if(j&&j.data){ _cfg=Object.assign({id:'atual',camposExtra:{},acessos:{},googleClientId:'',sheetId:'',sheetName:'Documentacao GWA'},j.data); } } }catch(e){}
     if(!_cfg.camposExtra) _cfg.camposExtra={}; if(Array.isArray(_cfg.camposExtra)) _cfg.camposExtra={defesa:_cfg.camposExtra};
     if(!_cfg.acessos) _cfg.acessos={};
+    if(!_cfg.equipeManual) _cfg.equipeManual={}; mudouEquipe();
     if(!_cfg.googleClientId){ try{ var rv=await fetch(base()+'/api/vendas_config/atual',{headers:H()}); if(rv.ok){ var jv=await rv.json(); if(jv&&jv.data&&jv.data.googleClientId) _cfg.googleClientId=jv.data.googleClientId; } }catch(e){} }
     _cfgOk=true; return _cfg; }
   async function saveCfg(){ try{ var r=await fetch(base()+'/api/doc_config/atual',{method:'PUT',headers:H(),body:JSON.stringify(Object.assign({id:'atual'},_cfg))}); return r.ok; }catch(e){ return false; } }
@@ -12085,7 +12111,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var cols=campos().concat(podeFiltrarCons?[{key:'consultorNome',label:'Consultor'}]:[]);
     var head='<th style="padding:10px;font-size:11px;text-transform:uppercase;letter-spacing:.4px">Situacao</th>'+cols.map(function(c){return '<th style="padding:10px;font-size:11px;text-transform:uppercase;letter-spacing:.4px">'+esc(c.label)+'</th>';}).join('')+'<th class="gwaDocAcoes" style="position:sticky;right:0;z-index:2;background:'+Co.bgA+'"></th>';
     var fonte=_agrupar?grupos:arr.map(function(r){ return {chave:chaveCliente(r)||('reg:'+r.id), principal:r, itens:[r]}; });
-    var rows=fonte.map(function(G){ var v=G.principal; var qtd=G.itens.length; var tds=cols.map(function(c){ var raw=v[c.key]; var val; if(c.key==='objeto'&&raw){ val='<a href="https://rastreamento.correios.com.br/app/index.php?objetos='+encodeURIComponent(String(raw).trim())+'" target="_blank" rel="noopener" title="Rastrear nos Correios" style="color:'+Co.orangeL+';text-decoration:none;font-weight:600"><i class="fas fa-truck-fast"></i> '+esc(raw)+'</a>'; } else if(c.key==='link'&&raw){ val='<a href="'+esc(raw)+'" target="_blank" rel="noopener" style="color:'+Co.orangeL+'">'+esc(raw)+'</a>'; } else { val=esc(raw); if(String(raw||'').length>28 && c.key!=='nome') val='<div title="'+esc(raw)+'" style="max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+val+'</div>'; }
+    var rows=fonte.map(function(G){ var v=G.principal; var qtd=G.itens.length; var tds=cols.map(function(c){ var raw=(c.key==='consultorNome')?consultorDe(v):v[c.key]; var val; if(c.key==='objeto'&&raw){ val='<a href="https://rastreamento.correios.com.br/app/index.php?objetos='+encodeURIComponent(String(raw).trim())+'" target="_blank" rel="noopener" title="Rastrear nos Correios" style="color:'+Co.orangeL+';text-decoration:none;font-weight:600"><i class="fas fa-truck-fast"></i> '+esc(raw)+'</a>'; } else if(c.key==='link'&&raw){ val='<a href="'+esc(raw)+'" target="_blank" rel="noopener" style="color:'+Co.orangeL+'">'+esc(raw)+'</a>'; } else { val=esc(raw); if(String(raw||'').length>28 && c.key!=='nome') val='<div title="'+esc(raw)+'" style="max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+val+'</div>'; }
         return '<td style="padding:10px;color:'+(c.key==='nome'?'#fff':Co.sub)+'">'+(val||'<span style="color:'+Co.mut+'">-</span>')+'</td>'; }).join('');
       var acoes='<button onclick="__gwaCliPerfil(&#39;'+_tipo+'&#39;,&#39;'+v.id+'&#39;)" title="Abrir perfil do cliente" style="background:'+Co.card2+';border:1px solid '+Co.orangeD+';color:'+Co.orangeL+';border-radius:8px;padding:6px 10px;cursor:pointer;margin-right:4px;font-size:12px"><i class="fas fa-address-card"></i> Perfil</button>';
       if(isMaster()) acoes+='<button onclick="__gwaCliExcluirTudo(&#39;'+_tipo+'&#39;,&#39;'+v.id+'&#39;)" title="Master: excluir este cliente e TUDO ligado a ele" style="background:'+Co.card2+';border:1px solid '+Co.red+';color:'+Co.red+';border-radius:8px;padding:6px 9px;cursor:pointer;margin-right:4px"><i class="fas fa-user-slash"></i></button>';
@@ -12296,13 +12322,27 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
                 :('<div style="font-size:10px;color:'+Co.red+';margin-top:3px"><i class="fas fa-triangle-exclamation"></i> equipe vazia — nao vera nenhum dado</div>'); }
       if(nv==='admin') extra='<div style="font-size:10px;color:'+Co.orangeL+';margin-top:3px">ve tudo e confirma premiacoes</div>';
       return '<tr style="border-bottom:1px solid '+Co.line+'"><td style="padding:9px 10px;color:#fff">'+esc(u.nome||u.login)+'<div style="font-size:10px;color:'+Co.mut+'">'+esc(L)+'</div></td><td style="padding:9px 10px">'+selN+'</td><td style="padding:9px 10px">'+selS+'</td><td style="padding:9px 10px;color:'+cor+';font-size:12px;font-weight:700">'+(nv?esc(nv.toUpperCase()):'-')+extra+'</td></tr>'; }).join('');
-    return '<div style="max-width:900px"><div style="background:'+Co.card2+';border:1px dashed '+Co.line+';border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:'+Co.mut+'"><b style="color:'+Co.green+'">Operador</b>: ve e trabalha so com os proprios dados. &nbsp;&middot;&nbsp; <b style="color:'+Co.blue+'">Supervisor</b>: ve os proprios e os de todos os operadores da equipe dele. &nbsp;&middot;&nbsp; <b style="color:'+Co.orangeL+'">Administrador</b>: acesso total (dados, usuarios, configuracoes e relatorios) e <b>e quem confirma/paga as premiacoes</b>.<br>Quem ficar como <b>Sem acesso</b> nao enxerga nem o botao da Documentacao GWA.</div>'+
+    var quadroEq=(function(){ var pess={};
+      ORDEM.forEach(function(t){ regsTodos(t).forEach(function(r){ var n=r.consultorNome||r.consultor||''; var k=norm(n)?chaveEquipe(n):'(vazio)'; var p=pess[k]=pess[k]||{k:k,nome:norm(n)?canonConsultor(n):'(sem consultor)',n:0,dentro:norm(n)?nomeNaEquipe(n):false}; p.n++; }); });
+      var m=equipeManual(), L=Object.keys(pess).map(function(k){ return pess[k]; }).sort(function(a,b){ return (b.dentro-a.dentro)||String(a.nome).localeCompare(String(b.nome)); });
+      function chip(p){ var man=m.hasOwnProperty(p.k);
+        var bt=p.k==='(vazio)'?'':('<button onclick="__gwaDocEquipe(&#39;'+esc(p.k)+'&#39;,'+(p.dentro?'false':'true')+')" style="margin-left:8px;border:1px solid '+Co.line+';background:'+Co.card2+';color:'+Co.sub+';border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer">'+(p.dentro?'Tirar da equipe':'Colocar na equipe')+'</button>'+
+          (man?'<button onclick="__gwaDocEquipeAuto(&#39;'+esc(p.k)+'&#39;)" title="Voltar para a regra automatica" style="margin-left:4px;border:0;background:none;color:'+Co.mut+';font-size:11px;cursor:pointer;text-decoration:underline">automático</button>':''));
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid '+Co.line+'"><span style="color:#fff">'+esc(p.nome)+' <small style="color:'+Co.mut+'">'+p.n+' registro(s)'+(man?' · definido à mão':'')+'</small></span><span>'+bt+'</span></div>'; }
+      var dentro=L.filter(function(p){ return p.dentro; }), fora=L.filter(function(p){ return !p.dentro; });
+      return '<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:16px;padding:16px 18px;margin-bottom:16px"><h3 style="margin:0 0 4px;color:#fff;font-size:15px"><i class="fas fa-people-group" style="color:'+Co.orange+'"></i> Equipe de Documentação</h3>'+
+        '<div style="font-size:12px;color:'+Co.mut+';margin-bottom:12px;line-height:1.5">Só a equipe entra nas listas, no dashboard, nos relatórios, na produção diária, nos erros e na premiação. Lançamentos de quem é de outra equipe (ex.: Negociação) continuam no <b style="color:'+Co.sub+'">perfil do cliente</b>, numa seção separada. Regra automática: quem tem acesso aqui abaixo ou já tinha registros nas planilhas importadas.</div>'+
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px"><div><div style="font-size:11px;font-weight:800;color:'+Co.green+';text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px">Na equipe ('+dentro.length+')</div>'+dentro.map(chip).join('')+'</div>'+
+        '<div><div style="font-size:11px;font-weight:800;color:'+Co.orangeL+';text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px">Fora da equipe — só no perfil do cliente ('+fora.length+')</div>'+(fora.length?fora.map(chip).join(''):'<div style="color:'+Co.mut+';font-size:12px;padding:8px 10px">Ninguém.</div>')+'</div></div></div>'; })();
+    return '<div style="max-width:900px">'+quadroEq+'<div style="background:'+Co.card2+';border:1px dashed '+Co.line+';border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:'+Co.mut+'"><b style="color:'+Co.green+'">Operador</b>: ve e trabalha so com os proprios dados. &nbsp;&middot;&nbsp; <b style="color:'+Co.blue+'">Supervisor</b>: ve os proprios e os de todos os operadores da equipe dele. &nbsp;&middot;&nbsp; <b style="color:'+Co.orangeL+'">Administrador</b>: acesso total (dados, usuarios, configuracoes e relatorios) e <b>e quem confirma/paga as premiacoes</b>.<br>Quem ficar como <b>Sem acesso</b> nao enxerga nem o botao da Documentacao GWA.</div>'+
       '<div style="background:rgba(224,120,32,.10);border:1px solid '+Co.orangeD+';border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:'+Co.sub+'"><i class="fas fa-lightbulb" style="color:'+Co.orange+'"></i> <b>Quem valida ou confirma premiacao precisa ser Administrador.</b> O Supervisor so enxerga os operadores que estiverem vinculados a ele na coluna ao lado — se a equipe estiver vazia, ele nao ve nenhum numero.</div>'+
       '<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:16px;overflow:hidden"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;color:'+Co.sub+';font-size:13px"><thead><tr style="text-align:left;color:'+Co.mut+';background:'+Co.bgA+';border-bottom:2px solid '+Co.orangeD+'"><th style="padding:10px">Usuario</th><th style="padding:10px">Nivel de acesso</th><th style="padding:10px">Supervisor (se operador)</th><th style="padding:10px">Atual</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
       '<div style="margin-top:16px"><button onclick="__gwaDocSalvarAcessos()" style="background:'+Co.gradO+';color:#fff;border:none;border-radius:12px;padding:12px 22px;font-weight:700;cursor:pointer"><i class="fas fa-save"></i> Salvar acessos</button></div></div>'; }
   window.__gwaDocSalvarAcessos=async function(){ if(!ehAdminDoc()) return; var novo={};
     usuarios().forEach(function(u){ var L=loginU(u); var n=document.getElementById('acN_'+L), s=document.getElementById('acS_'+L); if(!n) return; var nv=n.value; if(!nv) return; novo[L]={nivel:nv, supervisor:(s&&s.value)||''}; });
-    _cfg.acessos=novo; var ok=await saveCfg(); alert(ok?'Acessos salvos!':'Falha ao salvar.'); render(); };
+    _cfg.acessos=novo; mudouEquipe(); var ok=await saveCfg(); alert(ok?'Acessos salvos!':'Falha ao salvar.'); render(); };
+  window.__gwaDocEquipe=async function(k,dentro){ if(!ehAdminDoc()) return; _cfg.equipeManual=Object.assign({},equipeManual()); _cfg.equipeManual[k]=!!dentro; mudouEquipe(); var ok=await saveCfg(); if(!ok) alert('Falha ao salvar.'); render(); };
+  window.__gwaDocEquipeAuto=async function(k){ if(!ehAdminDoc()) return; _cfg.equipeManual=Object.assign({},equipeManual()); delete _cfg.equipeManual[k]; mudouEquipe(); var ok=await saveCfg(); if(!ok) alert('Falha ao salvar.'); render(); };
 
   /* ---------------- AJUSTES (campos + google) ---------------- */
   function viewConfig(){ if(!ehAdminDoc()) return '<div style="color:'+Co.red+';padding:20px">Acesso restrito.</div>';
@@ -13455,7 +13495,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     function dias(d){ return Math.floor((Date.now()-d.getTime())/86400000); }
     ORDEM.forEach(function(t){
       if(_erTipo && _erTipo!==t) return;
-      var brutos=filtraEscopo((regsBrutos(t)||[]).filter(function(r){ return r && r.removido!==true && r.duplicado!==true; }));
+      var brutos=filtraEscopo((regsBrutos(t)||[]).filter(function(r){ return r && r.removido!==true && r.duplicado!==true && daEquipe(r); }));
       if(_erCons) brutos=brutos.filter(function(r){ return mesmoConsultor(consultorDe(r),_erCons); });
       /* repetidos: o primeiro vale, os outros nao contam */
       var grupos={}; brutos.slice().sort(function(a,b){ return (a.ts||0)-(b.ts||0); }).forEach(function(r){ var k=chaveDup(t,r); if(!k.replace(/\|/g,'').trim()) return; (grupos[k]=grupos[k]||[]).push(r); });
@@ -13985,8 +14025,10 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   window.gwaDocNomeAmbiguo=function(r){ var m=mapaNomeCpf(); var nm=norm(r&&r.nome); if(!nm||soDigitos(r&&r.cpf).length>=8||m[nm]) return false; return chaveCli(r).indexOf('nome:')===0 && Object.keys(_mapaNomeCons).some(function(k){ return k.indexOf(nm+'|')===0; }); };
 
   function indiceClientes(){ var m={};
-    ORDEM.forEach(function(t){ regs(t).forEach(function(r){ var k=chaveCli(r); if(!k) return;
-      var o=m[k]; if(!o){ o=m[k]={chave:k,nome:'',cpf:'',consultores:[],itens:[],ultima:0,n:{defesa:0,doc:0,elogio:0},rastreios:0}; }
+    ORDEM.forEach(function(t){ regsTodos(t).forEach(function(r){ var k=chaveCli(r); if(!k) return;
+      var o=m[k]; if(!o){ o=m[k]={chave:k,nome:'',cpf:'',consultores:[],itens:[],outros:[],ultima:0,n:{defesa:0,doc:0,elogio:0},rastreios:0}; }
+      if(!daEquipe(r)){ if(String(r.nome||'').length>String(o.nome).length) o.nome=r.nome; if(!o.cpf && soDigitos(r.cpf)) o.cpf=r.cpf;
+        o.outros.push({tipo:t,reg:r,d:parseData(dataDe(t,r)),ts:Number(r.atualizadoEm||r.ts||0)}); return; }
       if(String(r.nome||'').length>String(o.nome).length) o.nome=r.nome;
       if(!o.cpf && soDigitos(r.cpf)) o.cpf=r.cpf;
       var c=consultorDe(r); if(c && o.consultores.indexOf(c)<0) o.consultores.push(c);
@@ -14555,9 +14597,20 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     logsDoCliente(ch).forEach(function(l){ eventos.push({ts:l.ts||0, html:'<div style="display:flex;gap:12px;margin-bottom:12px"><div style="width:10px;display:flex;flex-direction:column;align-items:center"><div style="width:10px;height:10px;border-radius:50%;background:'+Co.mut+';margin-top:5px"></div><div style="flex:1;width:2px;background:'+Co.line+'"></div></div><div style="flex:1;background:'+Co.bgA+';border:1px dashed '+Co.line+';border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="color:'+Co.orangeL+';font-size:13px"><i class="fas fa-message"></i> Anotacao</b><span style="font-size:11px;color:'+Co.mut+'">'+(l.ts?new Date(l.ts).toLocaleString('pt-BR'):'')+'</span></div><div style="font-size:13px;color:'+Co.sub+';margin-top:6px;white-space:pre-wrap">'+esc(l.texto||'')+'</div><div style="font-size:11px;color:'+Co.mut+';margin-top:6px">por '+esc(l.autorNome||l.autor||'')+(isMaster()?(' &middot; <a onclick="__gwaCliExcluirNota(&#39;'+l.id+'&#39;)" style="color:'+Co.red+';cursor:pointer">excluir</a>'):'')+'</div></div></div>'}); });
     eventos.sort(function(a,b){ return (b.ts||0)-(a.ts||0); });
     var nota=bloco('Registrar no historico','Fica gravado com seu nome e a data','<textarea id="cliNota" placeholder="Ex.: cliente ligou pedindo atualizacao do processo..." style="width:100%;box-sizing:border-box;min-height:64px;padding:10px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.bgA+';color:#fff;resize:vertical"></textarea><div style="margin-top:10px"><button onclick="__gwaCliNota()" style="background:'+Co.gradO+';color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer"><i class="fas fa-plus"></i> Adicionar</button></div>','fa-pen-to-square');
+    var outrosL=(c.outros||[]).slice().sort(function(a,b){ return ((b.d?b.d.getTime():b.ts)||0)-((a.d?a.d.getTime():a.ts)||0); });
+    var outrosB=outrosL.length?bloco('Lançamentos de outras equipes ('+outrosL.length+')','Feitos por quem não é da equipe de Documentação — não entram nas listas, relatórios nem na premiação da Documentação',
+      outrosL.map(function(it){ var r=it.reg, t=it.tipo, cor={defesa:Co.green,doc:Co.blue,elogio:Co.orangeL}[t];
+        var tit=(t==='defesa')?('Defesa — '+(tiposDoRegistro(r).join(' + ')||'(sem tipo)')):((t==='doc')?('Documentação — '+(r.servicoContratado||'(sem serviço)')):('Elogio — '+(r.plataforma||'')));
+        var det=[]; if(t==='defesa'){ if(r.orgao||r.municipio) det.push(esc(r.orgao||r.municipio)+(r.uf?(' / '+esc(r.uf)):'')); if(r.protocolosTxt||r.protocolo) det.push('# '+esc(r.protocolosTxt||r.protocolo)); if(r.tipoEnvio) det.push(esc(r.tipoEnvio)); }
+        if(t==='doc' && r.docsOkPasta) det.push(esc(r.docsOkPasta)); if(t==='elogio' && r.link) det.push('<a href="'+esc(r.link)+'" target="_blank" rel="noopener" style="color:'+Co.orangeL+'">link</a>');
+        var _so=seloOrigem(r);
+        return '<div style="border:1px solid '+Co.line+';border-left:4px solid '+cor+';border-radius:12px;padding:10px 12px;margin-bottom:9px;background:'+Co.card2+'">'+
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="color:#fff;font-size:13px">'+esc(tit)+'</b><span style="font-size:11.5px;color:'+Co.mut+'">'+esc(dataDe(t,r)||'')+'</span></div>'+
+          '<div style="font-size:12px;color:'+Co.sub+';margin-top:4px"><i class="fas fa-user"></i> '+esc(r.consultorNome||r.consultor?canonConsultor(r.consultorNome||r.consultor):'(sem consultor)')+(det.length?' · '+det.join(' · '):'')+(_so?' '+_so:'')+'</div>'+
+          '</div>'; }).join(''),'fa-people-arrows'):'';
     var linha=bloco('Historico e movimentacao ('+eventos.length+')','Defesas, documentacao, elogios e anotacoes',(eventos.length?eventos.map(function(e){return e.html;}).join(''):'<div style="color:'+Co.mut+';font-size:13px">Nada registrado ainda.</div>'),'fa-timeline');
-    if(_cliForm) return topo+capa+origem+zonaPerigo+formInline+'<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 380px;min-width:320px">'+dados+nota+'</div><div style="flex:1 1 340px;min-width:300px">'+linha+'</div></div>';
-    return topo+capa+origem+zonaPerigo+cards+'<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 380px;min-width:320px">'+dados+nota+'</div><div style="flex:1 1 340px;min-width:300px">'+acoes+linha+'</div></div>'; }
+    if(_cliForm) return topo+capa+origem+zonaPerigo+formInline+'<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 380px;min-width:320px">'+dados+nota+'</div><div style="flex:1 1 340px;min-width:300px">'+linha+outrosB+'</div></div>';
+    return topo+capa+origem+zonaPerigo+cards+'<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 380px;min-width:320px">'+dados+nota+'</div><div style="flex:1 1 340px;min-width:300px">'+acoes+linha+outrosB+'</div></div>'; }
 
   window.__gwaCliNota=async function(){ var ch=_cliAberto; var e=document.getElementById('cliNota'); var txt=e?String(e.value||'').trim():'';
     if(!txt){ alert('Escreva a anotacao.'); return; }
