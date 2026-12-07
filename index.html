@@ -26201,7 +26201,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var p=periodo(),q=anterior(p[0],p[1]),de=q[0],ate=p[1],gid=dept==='negociacao'?IDS.gidNeg:IDS.gidCom,ano=+p[1].slice(0,4);
     ST.prog={}; ST.err='';
     function marca(n_,pr){ ST.prog[n_]='…'; return pr.then(function(x){ ST.prog[n_]='ok'; desenhaProg(); return x; },function(e){ ST.prog[n_]='erro'; desenhaProg(); throw e; }); }
-    var tarefas=[marca('Financeiro',finLoad(gid,de,ate)),marca('Faturamento do ano',anoLoad(gid,ano)),marca('Rotativa (contratos)',rotLoad(de,ate).catch(function(){ return []; })),
+    var tarefas=[marca('Financeiro',finLoad(gid,de,ate>hoje()?ate:hoje())),marca('Faturamento do ano',anoLoad(gid,ano)),marca('Rotativa (contratos)',rotLoad(de,ate).catch(function(){ return []; })),
       marca('Parcelas a vencer',pendLoad(gid))];
     if(dept==='negociacao') tarefas.push(marca('Histórico do Comercial (CPF)',cpfLoad().catch(function(){ return {}; })));
     else{ var x=[de,add(hoje(),-90)].sort()[0]; tarefas.push(marca('Leads da base comercial',leadsLoad(x))); }
@@ -26253,7 +26253,10 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function stats(D,dept,a,b){
     var M=mapa(D),S={};
     function g(nm){ var k=M.de(nm); return S[k]||(S[k]=novo(k)); }
-    var leadCamp={};
+    var leadCamp={},saleTot={},vendido={};
+    /* valor da venda = soma do líquido de TODAS as parcelas confirmadas daquele lançamento (ID, col. A) — igual ao dashboard de tabulação.
+       (antes era parcela × vezes, e no cartão/link "vezes" é o parcelamento da maquininha: inflava o ticket) */
+    D.fin.forEach(function(x){ if(x.st&&x.st!=='confirmado') return; var k=x.id||x.card+'|'+x.d; saleTot[k]=(saleTot[k]||0)+x.v; if(x.parc===1&&x.card) vendido[x.card]=1; });
     if(D.leads) D.leads.forEach(function(x){ if(x.ck) leadCamp[x.ck]=x.camp; });
     D.fin.forEach(function(x){ if(x.d<a||x.d>b) return; var o=g(x.cons);
       if(/cancel/.test(x.st)){ o.canc++; o.cancV+=x.v; return; }
@@ -26262,15 +26265,17 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       o.dia[x.d]=(o.dia[x.d]||0)+x.v;
       var s=o.serv[x.serv]||(o.serv[x.serv]={q:0,v:0}); s.q++; s.v+=x.v;
       var f=o.forma[x.forma]||(o.forma[x.forma]={q:0,v:0}); f.q++; f.v+=x.v;
-      if(x.parc===1){ o.novas++; o.liqNovas+=x.v; o.vendas++; o.vtot+=x.v*x.vz; o.sales.push(x);
-        if(dept==='comercial'){ var c=leadCamp[x.card]; if(c){ var cc=o.camp[c]||(o.camp[c]={l:0,v:0,liq:0,vtot:0}); cc.v++; cc.vtot+=x.v*x.vz; } } }
+      if(x.parc===1){ o.novas++; o.liqNovas+=x.v; o.vendas++; var tv=saleTot[x.id||x.card+'|'+x.d]||x.v; o.vtot+=tv; o.sales.push(x);
+        if(dept==='comercial'){ var c=leadCamp[x.card]; if(c){ var cc=o.camp[c]||(o.camp[c]={l:0,v:0,liq:0,vtot:0}); cc.v++; cc.vtot+=tv; } } }
       else { o.rec++; o.liqRec+=x.v; }
       if(dept==='comercial'){ var c2=leadCamp[x.card]; if(c2){ var c3=o.camp[c2]||(o.camp[c2]={l:0,v:0,liq:0,vtot:0}); c3.liq+=x.v; } }
       if(dept==='negociacao'&&D.cpf){ var f0=x.cpf&&D.cpf[x.cpf]; var dd=f0&&f0<=x.d?dias(f0,x.d):null; var bk=bucket(dd); var t=o.tempo[bk]||(o.tempo[bk]={q:0,v:0,cli:{}}); t.q++; t.v+=x.v; t.cli[x.cpf||x.cli]=1; } });
     D.rot.forEach(function(x){ if(x.d<a||x.d>b) return; var o=g(x.cons); o.cont++; o.contServ[x.serv]=(o.contServ[x.serv]||0)+1; });
     if(D.leads) D.leads.forEach(function(x){ var o;
       if(x.d&&x.d>=a&&x.d<=b){ o=g(x.cons); o.leads++; o.rows.push(x); o.fase[x.fase||'Sem fase']=(o.fase[x.fase||'Sem fase']||0)+1; o.tab[x.tb]=(o.tab[x.tb]||0)+1;
-        var c=o.camp[x.camp]||(o.camp[x.camp]={l:0,v:0,liq:0,vtot:0}); c.l++; }
+        var c=o.camp[x.camp]||(o.camp[x.camp]={l:0,v:0,liq:0,vtot:0}); c.l++;
+        /* safra: lead recebido no período que já comprou (card com 1ª parcela confirmada ou fase Venda) */
+        if(vendido[x.ck]||x.fase==='Venda'){ c.vc=(c.vc||0)+1; o.safra=(o.safra||0)+1; } }
       if(x.up&&x.up>=a&&x.up<=b){ o=o||g(x.cons); o.mov++; if(x.arq) o.movArq++; } });
     Object.keys(S).forEach(function(k){ var o=S[k]; o.cli=Object.keys(o.cliS).length; o.tk=o.lanc?o.liq/o.lanc:null; o.tkV=o.vendas?o.vtot/o.vendas:null; o.conv=o.leads?o.vendas/o.leads:null; });
     return S; }
@@ -26281,9 +26286,9 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       Object.keys(o.serv).forEach(function(s){ var t=T.serv[s]||(T.serv[s]={q:0,v:0}); t.q+=o.serv[s].q; t.v+=o.serv[s].v; });
       Object.keys(o.forma).forEach(function(s){ var t=T.forma[s]||(T.forma[s]={q:0,v:0}); t.q+=o.forma[s].q; t.v+=o.forma[s].v; });
       Object.keys(o.tempo).forEach(function(s){ var t=T.tempo[s]||(T.tempo[s]={q:0,v:0}); t.q+=o.tempo[s].q; t.v+=o.tempo[s].v; });
-      Object.keys(o.camp).forEach(function(c){ var t=T.camp[c]||(T.camp[c]={l:0,v:0,liq:0}); t.l+=o.camp[c].l; t.v+=o.camp[c].v; t.liq+=o.camp[c].liq; }); });
+      Object.keys(o.camp).forEach(function(c){ var t=T.camp[c]||(T.camp[c]={l:0,v:0,liq:0,vc:0}); t.l+=o.camp[c].l; t.vc+=o.camp[c].vc||0; t.v+=o.camp[c].v; t.liq+=o.camp[c].liq; }); });
     var m=function(v){ return T.n?v/T.n:0; };
-    T.mLiq=m(T.liq); T.mLanc=m(T.lanc); T.mCont=m(T.cont); T.mCli=m(T.cli); T.mLeads=m(T.leads); T.mVendas=m(T.vendas);
+    T.mLiq=m(T.liq); T.mLanc=m(T.lanc); T.mCont=m(T.cont); T.mCli=m(T.cli); T.mLeads=m(T.leads); T.mVendas=m(T.vendas); T.mMov=m(L.reduce(function(q,o){ return q+o.mov; },0));
     T.tk=T.lanc?T.liq/T.lanc:null; T.tkV=T.vendas?T.vtot/T.vendas:null; T.conv=T.leads?T.vendas/T.leads:null;
     T.lider=L.slice().sort(function(a,b){ return b.liq-a.liq; })[0]; T.lista=L; return T; }
 
@@ -26452,7 +26457,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     mini+='</div>';
     var nota=usaTab?'Tabela oficial de premiação mensal da '+DEPT_N[dept]+' (Vendas › Ajustes): a faixa é definida pelo <b>valor líquido</b> do mês e a premiação é o <b>líquido × % da faixa</b>. Aqui o líquido vem da planilha financeira ('+(dept==='negociacao'?'Lançamentos Flow':'Lançamentos')+'); o valor oficial é o do painel de Vendas.'
       :(tab.length?'A premiação é mensal: escolha um período dentro de um mês só (ex.: "Mês atual") para ver a faixa e a premiação. ':'')+'Régua do período: média de líquido por consultor do time ('+mo(T.mLiq)+') e o 1º lugar.';
-    return {html:(marks.length?r:'')+mini+'<p class="fbx-nt">'+nota+'</p>',usaTab:usaTab,tab:tab,P:P,PR:PR,proxF:proxF,porDia:porDia,ritmo:ritmo,duT:duT,duF:duF,duR:duR,aberto:aberto,prox:prox,falta:falta}; }
+    return {fimP:fimP,html:(marks.length?r:'')+mini+'<p class="fbx-nt">'+nota+'</p>',usaTab:usaTab,tab:tab,P:P,PR:PR,proxF:proxF,porDia:porDia,ritmo:ritmo,duT:duT,duF:duF,duR:duR,aberto:aberto,prox:prox,falta:falta}; }
   function posicao(D,S,T,ck,RK){
     var ordem=function(f){ return T.lista.filter(function(o){ return f(o)!=null; }).sort(function(x,y){ return f(y)-f(x); }); };
     var pos=function(k){ var L=ordem(RK[k].f),i=L.findIndex(function(o){ return o.k===ck; }); return {i:i,L:L}; };
@@ -26548,7 +26553,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     if(D.cpf&&tem.length) H.push('<div class="fbx-card">'+sec('Tempo de cliente','desde a 1ª compra no Comercial','Para cada pagamento, quantos dias se passaram desde a 1ª compra do mesmo CPF no Comercial. Mostra se o resultado vem de cliente recém-chegado ou da carteira antiga.')+
       barras(tem.map(function(x){ return {l:x.l,v:x.v,sub:n(x.q)+' pag.',p:pc(x.v,C.liq),ref:x.shT*C.liq}; }),C.liq,{fmt:mo})+'<p class="fbx-nt">Traço = quanto seria se a sua distribuição fosse igual à do time.</p></div>');
     H.push('<div class="fbx-card">'+sec('Serviços','quantidade e resultado por tipo de serviço','Traço = quanto daria se o serviço tivesse no seu resultado o mesmo peso que tem no time.')+(serv.length?barras(serv.slice(0,10).map(function(s){ return {l:s.s,v:s.v,sub:n(s.q)+'×',ref:s.shT*C.liq}; }),C.liq,{fmt:mo}):'<div class="fbx-empty">Nenhum pagamento no período.</div>')+
-      (serv.length?'<div class="fbx-tw" style="margin-top:10px"><table class="fbx-tb"><thead><tr><th>Serviço</th><th class="num">Seu ticket</th><th class="num">Ticket do time</th><th class="num">Peso no time</th></tr></thead><tbody>'+serv.slice(0,8).map(function(s){ return '<tr><td>'+esc(s.s)+'</td><td class="num">'+mo(s.tkS)+'</td><td class="num '+(s.tkS>=s.tkT?'fbx-gn':'fbx-rd')+'">'+mo(s.tkT)+'</td><td class="num">'+p1(s.shT)+'</td></tr>'; }).join('')+'</tbody></table></div>':'')+'</div>');
+      (serv.length?'<div class="fbx-tw" style="margin-top:10px"><table class="fbx-tb"><thead><tr><th>Serviço</th><th class="num">Seu ticket</th><th class="num">Ticket do time</th><th class="num">Peso no time</th></tr></thead><tbody>'+serv.slice(0,8).map(function(s){ return '<tr><td>'+esc(s.s)+'</td><td class="num '+(s.tkS>=s.tkT?'fbx-gn':'fbx-rd')+'"><b>'+mo(s.tkS)+'</b></td><td class="num">'+mo(s.tkT)+'</td><td class="num">'+p1(s.shT)+'</td></tr>'; }).join('')+'</tbody></table></div>':'')+'</div>');
     H.push('<div class="fbx-card">'+sec('Formas de pagamento')+(formas.length?barras(formas.map(function(f){ return {l:f.l,v:f.v,sub:n(f.q)+'×'}; }),C.liq,{fmt:mo}):'<div class="fbx-empty">—</div>')+
       '<div class="fbx-kl" style="margin-top:16px">Contratos enviados à Documentação</div>'+(C.cont?barras(Object.keys(C.contServ).map(function(s){ return {l:s,v:C.contServ[s]}; }).sort(function(x,y){ return y.v-x.v; }),C.cont):'<p class="fbx-sub" style="margin-top:6px">Nenhum card enviado no período.</p>')+'</div>');
     H.push('<div class="fbx-card">'+sec('Evolução semana a semana')+semanas(C,a,b,'negociacao')+'</div>');
@@ -26575,7 +26580,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     '<b>Tempo de cliente</b> = dias entre a 1ª compra do mesmo CPF no Comercial (aba Lançamentos) e o pagamento. '+
     '<b>Time</b> = média por consultor com movimento no período. <b>Período anterior</b>: no mês, o mesmo trecho do mês passado; nos demais, a mesma quantidade de dias logo antes.'
     :'<b>Leads</b> = Base de dados Comercial (consultor = coluna VENDEDOR), pela data de criação. <b>Líquido</b> = soma do Valor Líquido das parcelas confirmadas da aba <b>Lançamentos</b> do Relatório Financetop GWA (consultor = coluna R) pela Data Confirmação. '+
-    '<b>Vendas</b> = lançamentos com a 1ª parcela no período; <b>ticket</b> = valor dessas vendas (parcela × vezes) ÷ vendas. <b>Conversão</b> = vendas ÷ leads recebidos. '+
+    '<b>Vendas</b> = lançamentos com a 1ª parcela no período; <b>ticket</b> = valor dessas vendas (soma do líquido de todas as parcelas já confirmadas de cada venda) ÷ vendas. <b>Conversão</b> = vendas ÷ leads recebidos. '+
     '<b>Carteira</b> = leads não arquivados numa fase em aberto, recebidos ou movimentados nos últimos 90 dias × chance de fechamento da fase × ticket. '+
     '<b>Contratos</b> = cards da planilha Rotativo Documentação com setor de origem Comercial. Os nomes curtos do financeiro ("Julia") são ligados ao nome completo da base ("Julia Souza") pelo primeiro nome.')+'</div></details>'; }
   function rodape(nome,a,b){ return '<div class="fbx-foot"><span>GWA Consultoria · Feedback individual · '+esc(nome)+'</span><span>'+dc(a)+' a '+dc(b)+' · dados das planilhas financeira e rotativa da GWA</span></div>'; }
@@ -26585,9 +26590,9 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var nome=nomeDe(D,C.k),pri=nome.split(' ')[0],R=regua(C,T,a,b,'comercial'),h=hoje();
     var dLiq=Cp.liq?(C.liq-Cp.liq)/Cp.liq*100:null;
     var ch=Object.assign({},CHANCE,CFG.chance||{});
-    var convCampT=function(c){ var t=T.camp[c]; return t&&t.l>=10?t.v/t.l:null; };
-    var camps=Object.keys(C.camp).map(function(c){ var o=C.camp[c]; return {c:c,l:o.l,v:o.v,liq:o.liq,vtot:o.vtot,conv:o.l?o.v/o.l:null,meta:convCampT(c)}; }).sort(function(x,y){ return y.liq-x.liq||y.l-x.l; });
-    var aval=camps.filter(function(o){ return o.l>=5&&o.meta!=null; });
+    var convCampT=function(c){ var t=T.camp[c]; return t&&t.l>=10?t.vc/t.l:null; };
+    var camps=Object.keys(C.camp).map(function(c){ var o=C.camp[c]; return {c:c,l:o.l,v:o.v,liq:o.liq,vtot:o.vtot,vc:o.vc||0,conv:o.l?(o.vc||0)/o.l:null,meta:convCampT(c)}; }).sort(function(x,y){ return y.liq-x.liq||y.l-x.l; });
+    var aval=camps.filter(function(o){ return o.l>=5&&o.meta!=null&&o.conv!=null; });
     var acima=aval.filter(function(o){ return o.conv>=o.meta; }).sort(function(x,y){ return (y.conv-y.meta)-(x.conv-x.meta); });
     var abaixo=aval.filter(function(o){ return o.conv<o.meta; }).sort(function(x,y){ return y.l*(y.meta-y.conv)-x.l*(x.meta-x.conv); });
     var RK={liq:{n:'Líquido',f:function(o){ return o.liq; },fmt:mo},vendas:{n:'Vendas',f:function(o){ return o.vendas; },fmt:n,gap:function(v){ return 'faltam '+n(v+1)+' venda(s)'; }},
@@ -26606,7 +26611,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var semTab=C.rows.filter(function(x){ return x.tb==='Sem tabulação'&&x.fase&&x.fase!=='Sem interação'; }).length;
     var lpv=C.vendas?C.leads/C.vendas:null,lpvP=Cp.vendas?Cp.leads/Cp.vendas:null;
     /* projeção por campanha */
-    var dc_=dias(a,b)+1,dcF=R.aberto?dias(a,h)+1:dc_,ratio=R.aberto&&dcF>0?dc_/Math.max(1,dcF):1;
+    var dc_=dias(a,R.fimP||b)+1,dcF=R.aberto?dias(a,h)+1:dc_,ratio=R.aberto&&dcF>0?dc_/Math.max(1,dcF):1;
     var tkEq=Math.max(C.tkV||0,T.tkV||0)||tkRef;
     var CEN={ritmo:{n:'No ritmo atual',cv:function(o){ return o.conv; },tk:tkRef,d:'cada campanha na conversão que você já tem, com o seu ticket médio'},
       equipe:{n:'Na média do time',cv:function(o){ return o.meta!=null?Math.max(o.conv||0,o.meta):o.conv; },tk:tkEq,d:'cada campanha na conversão média do time (ou a sua, se já for maior) e ticket na média do time (ou o seu, se for maior)'},
@@ -26643,16 +26648,16 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     H.push('<div class="fbx-card w">'+sec('Resultado × '+(R.usaTab?'premiação':'time'),'','Valor líquido no período comparado com a régua.')+'<div class="fbx-kl">Valor líquido</div><div class="fbx-big num">'+mo2(C.liq)+'</div>'+(dLiq!=null?'<div class="fbx-d '+(dLiq>=0?'g':'r')+'">'+(dLiq>=0?'↑':'↓')+' '+d1(Math.abs(dLiq))+'% vs. período anterior ('+mo(Cp.liq)+')</div>':'')+R.html+'</div>');
     H.push('<div class="fbx-card w">'+sec('Panorama × período anterior e × time','','Seta verde = melhorou. "time" = média por consultor no mesmo período.')+'<div class="fbx-kg">'+
       kk('Vendas',n(C.vendas),dl(C.vendas,Cp.vendas,n)+vsTime(C.vendas,T.mVendas,d1))+
-      kk('Ticket médio',C.tkV==null?'—':mo(C.tkV),dl(C.tkV,Cp.tkV,mo)+vsTime(C.tkV,T.tkV,mo),'Valor das vendas (parcela × vezes) ÷ vendas.')+
+      kk('Ticket médio',C.tkV==null?'—':mo(C.tkV),dl(C.tkV,Cp.tkV,mo)+vsTime(C.tkV,T.tkV,mo),'Valor das vendas ÷ vendas. Valor de cada venda = soma do líquido de todas as parcelas já confirmadas dela.')+
       kk('Conversão',p1(C.conv),dl(C.conv,Cp.conv,p1)+vsTime(C.conv,T.conv,p1),'Vendas ÷ leads recebidos no período.')+
       kk('Leads por venda',lpv==null?'—':d1(lpv),dl(lpv,lpvP,d1,true),'Quantos leads foram precisos para cada venda. Menor é melhor.')+
       kk('Leads recebidos',n(C.leads),dl(C.leads,Cp.leads,n)+vsTime(C.leads,T.mLeads,d1))+
-      kk('Leads movimentados',n(C.mov),dl(C.mov,Cp.mov,n),'Leads atualizados no período (qualquer data de criação).')+
+      kk('Leads movimentados',n(C.mov),vsTime(C.mov,T.mMov,d1),'Leads que tiveram alguma atualização no período (qualquer data de criação). Sem comparação com o período anterior: a planilha só guarda a última atualização de cada lead, então o período anterior sempre sai menor.')+
       kk('Valor líquido',mo(C.liq),dl(C.liq,Cp.liq,mo)+vsTime(C.liq,T.mLiq,mo))+
       kk('Contratos enviados',n(C.cont),dl(C.cont,Cp.cont,n)+vsTime(C.cont,T.mCont,d1),'Cards enviados à Documentação na planilha rotativa.')+'</div>'+
       '<div class="fbx-chips">'+(C.liq?'<span>'+pc(C.liqRec,C.liq)+' do líquido são parcelas de vendas anteriores</span>':'')+(camps[0]&&camps[0].liq>0?'<span>'+pc(camps[0].liq,C.liq)+' do líquido vem de '+esc(camps[0].c)+'</span>':'')+'</div></div>');
-    H.push('<div class="fbx-card w">'+sec('Performance por campanha','','Conversão = vendas ÷ leads da campanha. Média do time só para campanhas com 10 leads ou mais no time.')+(camps.length?'<div class="fbx-tw"><table class="fbx-tb"><thead><tr><th>Campanha</th><th class="num">Leads</th><th class="num">Vendas</th><th class="num">Conversão</th><th class="num">Time</th><th class="num">Ticket</th><th class="num">Líquido</th></tr></thead><tbody>'+
-      camps.slice(0,12).map(function(o){ var bom=o.meta!=null&&o.conv!=null&&o.conv>=o.meta; return '<tr><td><b>'+esc(o.c)+'</b></td><td class="num">'+n(o.l)+'</td><td class="num">'+n(o.v)+'</td><td class="num '+(o.meta==null||o.conv==null?'':bom?'fbx-gn':'fbx-rd')+'"><b>'+p1(o.conv)+'</b></td><td class="num">'+p1(o.meta)+'</td><td class="num">'+(o.v?mo(o.vtot/o.v):'—')+'</td><td class="num">'+mo(o.liq)+'</td></tr>'; }).join('')+'</tbody></table></div>':'<div class="fbx-empty">Sem leads ou vendas no período.</div>')+'</div>');
+    H.push('<div class="fbx-card w">'+sec('Performance por campanha','leads recebidos no período','Conversão = dos leads da campanha recebidos no período, quantos já compraram (card com a 1ª parcela confirmada ou fase Venda). Vendas no período = vendas confirmadas agora, de leads de qualquer data. Média do time só para campanhas com 10 leads ou mais no time.')+(camps.length?'<div class="fbx-tw"><table class="fbx-tb"><thead><tr><th>Campanha</th><th class="num">Leads</th><th class="num">Já compraram</th><th class="num">Conversão</th><th class="num">Time</th><th class="num">Vendas no período</th><th class="num">Ticket</th><th class="num">Líquido</th></tr></thead><tbody>'+
+      camps.slice(0,12).map(function(o){ var bom=o.meta!=null&&o.conv!=null&&o.conv>=o.meta; return '<tr><td><b>'+esc(o.c)+'</b></td><td class="num">'+n(o.l)+'</td><td class="num">'+n(o.vc)+'</td><td class="num '+(o.meta==null||o.conv==null||!o.l?'':bom?'fbx-gn':'fbx-rd')+'"><b>'+(o.l?p1(o.conv):'—')+'</b></td><td class="num">'+p1(o.meta)+'</td><td class="num">'+n(o.v)+'</td><td class="num">'+(o.v?mo(o.vtot/o.v):'—')+'</td><td class="num">'+mo(o.liq)+'</td></tr>'; }).join('')+'</tbody></table></div>':'<div class="fbx-empty">Sem leads ou vendas no período.</div>')+'</div>');
     H.push('<div class="fbx-card">'+sec('Funil do período','leads recebidos, pela fase de hoje')+(funil.length?barras(funil.map(function(f){ return {l:f,v:fz[f]}; }),C.leads):'<div class="fbx-empty">Nenhum lead no período.</div>')+
       '<div class="fbx-3" style="margin-top:10px"><div class="fbx-mini"><b class="num">'+n(C.movArq)+'</b><small>arquivados entre os '+n(C.mov)+' movimentados</small></div><div class="fbx-mini"><b class="num '+(parados?'fbx-rd':'')+'">'+n(parados)+'</b><small>parados há 2 dias ou mais</small></div></div></div>');
     H.push('<div class="fbx-card">'+sec('Carteira hoje · valor esperado','','Leads abertos × chance de fechar na fase × ticket ('+mo(tkRef)+').')+'<div class="fbx-big num">'+mo(cartV)+'</div><div class="fbx-kl">prováveis na carteira · '+n(cart.length)+' leads abertos</div>'+
@@ -26664,7 +26669,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     H.push('<div class="fbx-card">'+sec('Comparativo com o período anterior')+cmpTab([['Líquido',Cp.liq,C.liq,mo],['Vendas',Cp.vendas,C.vendas,n],['Ticket',Cp.tkV,C.tkV,mo],['Conversão',Cp.conv,C.conv,p1],['Leads recebidos',Cp.leads,C.leads,n],['Contratos enviados',Cp.cont,C.cont,n]])+'<p class="fbx-nt">Período anterior: '+dc(pa)+' a '+dc(pb)+'.</p></div>');
     H.push('<div class="fbx-card w">'+sec('Projeção '+(a.slice(0,7)===b.slice(0,7)?'de '+MESX[+a.slice(5,7)-1]:'do período'),'clique num cenário para ver a conta campanha a campanha')+
       '<div class="fbx-3">'+['ritmo','equipe','sup'].map(function(k){ return '<button class="fbx-cen'+(ST.cen===k?' on':'')+'" data-fbcen="'+k+'"><div class="fbx-kl">'+CEN[k].n+'</div><b class="num">'+mo(PJ[k].val)+'</b><small>'+n(PJ[k].v)+' vendas · ticket '+mo(CEN[k].tk)+'</small></button>'; }).join('')+'</div>'+
-      '<div class="fbx-box"><b>Como calculamos:</b> '+CEN[ST.cen].d+'.'+(R.aberto?' Leads projetados até '+dc(b)+' no ritmo de entrada atual ('+n(dcF)+' de '+n(dc_)+' dias corridos).':'')+'</div>'+
+      '<div class="fbx-box"><b>Como calculamos:</b> '+CEN[ST.cen].d+'.'+(R.aberto?' Leads projetados até '+dc(R.fimP||b)+' no ritmo de entrada atual ('+n(dcF)+' de '+n(dc_)+' dias corridos).':'')+'</div>'+
       '<div class="fbx-tw"><table class="fbx-tb"><thead><tr><th>Campanha</th><th class="num">Leads</th><th class="num">Conversão</th><th class="num">Vendas</th><th class="num">Valor</th></tr></thead><tbody>'+pj.rows.slice(0,12).map(function(r){ return '<tr><td>'+esc(r.c)+'</td><td class="num">'+(r.sem?'—':n(r.lp))+'</td><td class="num">'+(r.sem?'sem lead':p1(r.cv))+'</td><td class="num">'+n(r.vd)+'</td><td class="num"><b>'+mo(r.vl)+'</b></td></tr>'; }).join('')+'</tbody></table></div></div>');
     H.push('<div class="fbx-card w">'+sec('Faturamento mês a mês',String(periodo()[1].slice(0,4)))+meses(D,C.k,'comercial')+'</div>');
     H.push(blocoFG(fortes,gaps));
