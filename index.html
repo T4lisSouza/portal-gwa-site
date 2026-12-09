@@ -11999,7 +11999,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   /* ---------------- categoria / status / data ---------------- */
   function categoriaDe(t,r){ if(t==='defesa'){ var l=tiposDoRegistro(r); return l.length?l.join(' + '):'(nao informado)'; }
     var v=(t==='doc')?r.servicoContratado:r.plataforma; return String(v||'').trim()||'(sem categoria)'; }
-  function statusDe(t,r){ if(t==='defesa'){ if(String(r.objeto||'').trim()) return 'Com rastreio'; return String(r.tipoEnvio||'').toUpperCase()==='CORREIOS'?'Aguardando rastreio':(String(r.tipoEnvio||'').trim()||'(sem status)'); }
+  function statusDe(t,r){ if(t==='defesa'){ if(r.arOk||String(r.arStatus||'').trim()) return 'AR ok'; if(String(r.objeto||'').trim()) return 'Com rastreio'; return String(r.tipoEnvio||'').toUpperCase()==='CORREIOS'?'Aguardando rastreio':(String(r.tipoEnvio||'').trim()||'(sem status)'); }
     if(t==='doc') return String(r.docsOkPasta||'').trim()||'(sem status)'; return String(r.status||'').trim()||'(sem status)'; }
   function dataDe(t,r){ return r.data||r.concluidoEm||r.dataContrato||r.feitoEm||''; }
   /* novidade primeiro: vale tanto para o que acabou de entrar quanto para o que foi alterado */
@@ -12105,7 +12105,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       else body.innerHTML=viewLista();
     }catch(e){ body.innerHTML='<div style="color:'+Co.red+';padding:20px">Erro: '+esc(e&&e.message||e)+'</div>'; }
     if((_view==='lancar'&&_tipo==='defesa')||(_view==='ficha'&&_cliForm==='defesa')){ setTimeout(function(){ var ed=_editId?(regs('defesa').filter(function(x){return x.id===_editId;})[0]||null):null; if(ed&&ed.orgaoId){ __gwaDefOrgao(ed.orgaoId); } else { __gwaDefOrgao(''); } },40); }
-    if(_view==='correios'&&!_jobsCarregados){ _jobsCarregados=true; Promise.all([loadJobs(),loadAr()]).then(function(){ if(_view==='correios') render(); }); }
+    if(_view==='correios'&&!_jobsCarregados){ _jobsCarregados=true; Promise.all([loadJobs(),loadAr(),loadArr()]).then(function(){ if(_view==='correios') render(); }); }
     if(_view==='erros'&&!_errOk){ loadTodos().then(function(){ _errOk=true; if(_view==='erros') render(); }); }
     if(_view==='producao'&&!_pdOk){ _pdOk=true; loadTodos().then(function(){ if(_view==='producao') render(); }); }
     if(_view==='dash'&&!_dashOk){ _dashOk=true; loadTodos().then(function(){ if(_view==='dash') render(); }); }
@@ -12546,7 +12546,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     var ok=await saveCfg(); if(ok){ render(); } else { alert('Falha ao salvar.'); _cfg.camposExtra[_tipo].pop(); } };
   window.__gwaDocCampoRemover=async function(key){ if(!confirm('Remover este campo? (os dados ja lancados nele nao sao apagados)')) return; _cfg.camposExtra[_tipo]=(extras(_tipo)).filter(function(c){return c.key!==key;}); var ok=await saveCfg(); if(ok) render(); else alert('Falha ao salvar.'); };
 
-  var CAMPOS_OBJ=['objeto','objetoDataPostagem','objetoConfianca','objetoOrigem','objetoArquivo','objetoEm'];
+  var CAMPOS_OBJ=['objeto','objetoDataPostagem','objetoConfianca','objetoOrigem','objetoArquivo','objetoEm','arStatus','arOk','arArquivo','arPasta','arAnexoId','arDataRecebimento','arProcesso','arOrigem','arEm'];
   window.__gwaDocReconstruir=async function(){ if(!ehAdminDoc()) return;
     var el=document.getElementById('recFile'); if(!el||!el.files||!el.files[0]){ alert('Escolha o arquivo .json da planilha.'); return; }
     var txt=await el.files[0].text(); var arr; try{ arr=JSON.parse(txt); }catch(e){ alert('Arquivo invalido (nao e JSON).'); return; }
@@ -12711,7 +12711,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end"><div><label style="font-size:12px;color:'+Co.sub+'">Custo por pagina lida</label><input id="arPreco" type="number" step="0.0001" value="'+esc(preco||'')+'" placeholder="ex.: 0,02" style="'+inpStyle()+'"></div><div><label style="font-size:12px;color:'+Co.sub+'">Valor da recarga</label><input id="arSaldo" type="number" step="0.01" value="'+esc(saldoInf||'')+'" placeholder="ex.: 100,00" style="'+inpStyle()+'"></div><div><button onclick="__gwaArRecarga()" style="background:'+Co.green+';color:#fff;border:none;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;width:100%"><i class="fas fa-plus"></i> Registrar recarga</button></div><div><button onclick="__gwaArSalvarPreco()" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.sub+';border-radius:10px;padding:11px 16px;cursor:pointer;width:100%">Salvar preco</button></div></div>'+
       '<div style="font-size:11px;color:'+Co.mut+';margin-top:10px"><i class="fas fa-circle-info"></i> O Google nao permite consultar o saldo restante por API. O calculo usa as <b>paginas realmente lidas</b> pelo robo x o preco que voce informa, descontando do valor da ultima recarga registrada.</div></div>';
     var btn='<div style="margin-bottom:14px"><button onclick="__gwaDocCorRecarregar()" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.sub+';border-radius:10px;padding:9px 14px;cursor:pointer"><i class="fas fa-rotate"></i> Atualizar</button></div>';
-    if(!_jobs.length) return painel+consumo+ajuda+btn+'<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:16px;padding:26px;text-align:center;color:'+Co.mut+'">Nenhum comprovante processado ainda.</div>';
+    if(!_jobs.length) return painel+viewArRet()+consumo+ajuda+btn+'<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:16px;padding:26px;text-align:center;color:'+Co.mut+'">Nenhum comprovante processado ainda.</div>';
     var lista=_jobs.map(function(j){ var aberto=_jobAberto===j.id; var c=jobCor(j.status);
       var cab='<div onclick="__gwaDocCorAbrir(&#39;'+j.id+'&#39;)" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div style="color:#fff;font-weight:700"><i class="fas fa-file-pdf" style="color:'+Co.orangeL+'"></i> '+esc(j.arquivo||'(sem nome)')+'</div><div style="font-size:12px;color:'+Co.mut+';margin-top:3px">'+esc(j.mensagem||'')+'</div></div><div style="text-align:right"><span style="background:'+Co.card2+';border:1px solid '+c+';color:'+c+';border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;white-space:nowrap">'+jobLbl(j.status)+'</span><div style="font-size:11px;color:'+Co.mut+';margin-top:4px">'+((j.paginas||0)?((j.paginas)+' pag.'+(Number(cfgAr.custoPorPagina||0)?(' &middot; '+moedaBR((j.paginas)*Number(cfgAr.custoPorPagina))):'')+' &middot; '):'')+(j.totalObjetos||0)+' objetos &middot; <b style="color:'+Co.green+'">'+(j.aplicados||0)+'</b> aplicados &middot; <b style="color:'+Co.orangeL+'">'+((j.pendentes||[]).length)+'</b> p/ aprovar &middot; '+(j.semMatch||0)+' sem match</div></div></div>';
       var det=''; if(aberto){
@@ -12736,8 +12736,8 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       '<div style="flex:1;min-width:240px"><div style="color:#fff;font-weight:700;font-size:13px"><i class="fas fa-arrows-rotate" style="color:'+Co.green+'"></i> Reaplicar os rastreios nas defesas</div>'+
       '<div style="font-size:12px;color:'+Co.mut+';margin-top:3px;line-height:1.55">'+totIt+' objeto(s) guardados em '+comIt.length+' comprovante(s). Use depois de reconstruir a base, quando as defesas ficaram sem o objeto. So grava onde esta vazio ou diferente — nada e apagado.</div></div>'+
       '<button id="reapTudo" onclick="__gwaDocCorReaplicarTudo()" style="background:linear-gradient(135deg,#3fae5a,#2b7a3f);color:#fff;border:none;border-radius:11px;padding:11px 18px;font-weight:800;cursor:pointer">Reaplicar todos</button></div>'):'';
-    return painel+consumo+ajuda+btn+lote+lista; }
-  window.__gwaDocCorRecarregar=function(){ Promise.all([loadJobs(),loadAr()]).then(function(){ render(); }); };
+    return painel+viewArRet()+consumo+ajuda+btn+lote+lista; }
+  window.__gwaDocCorRecarregar=function(){ Promise.all([loadJobs(),loadAr(),loadArr()]).then(function(){ render(); }); };
   window.__gwaDocCorAbrir=function(id){ _jobAberto=(_jobAberto===id)?'':id; render(); };
   window.__gwaDocCorAprovar=async function(jobId,idx){ var j=_jobs.filter(function(x){return x.id===jobId;})[0]; if(!j) return; var p=(j.pendentes||[])[idx]; if(!p) return;
     try{ var r=await fetch(base()+'/api/doc_defesa',{headers:H()}); var j2=await r.json(); var reg=(((j2&&j2.data)||[]).filter(function(x){return x.id===p.defesaId;}))[0];
@@ -12839,6 +12839,92 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     render(); };
 
   window.__gwaDocCorExcluir=async function(id){ if(!isMaster()) return; if(!confirm('Excluir este registro de processamento?')) return; try{ var r=await fetch(base()+'/api/doc_correios/'+encodeURIComponent(id),{method:'DELETE',headers:H()}); if(r.ok){ _jobs=_jobs.filter(function(x){return x.id!==id;}); render(); } else alert('Falha ao excluir.'); }catch(e){ alert('Erro: '+(e&&e.message||e)); } };
+
+  /* ---------------- CORREIOS :: RETORNO DE AR (robo gwa_ar_retorno) ---------------- */
+  var _arr=[], _arrSt=null, _arrAberto='', _arrFiltro='pend', _arrBusca={};
+  async function loadArr(){
+    try{ var r=await fetch(base()+'/api/doc_ar_retorno',{headers:H()}); if(r.ok){ var j=await r.json(); _arr=((j&&j.data)||[]).sort(function(a,b){return (b.ts||0)-(a.ts||0);}); } }catch(e){ _arr=_arr||[]; }
+    try{ var r2=await fetch(base()+'/api/ar_status',{headers:H()}); if(r2.ok){ var j2=await r2.json(); _arrSt=((j2&&j2.data)||[]).filter(function(x){return x.id==='status_retorno';})[0]||null; } }catch(e){}
+    return _arr; }
+  function arrCor(s){ return s==='aplicado'?Co.green:(s==='revisar'?Co.orangeL:(s==='na_fila'?Co.blue:Co.red)); }
+  function arrLbl(s){ return s==='aplicado'?'AR ok':(s==='revisar'?'Para revisar':(s==='sem_match'?'Sem cliente':(s==='na_fila'?'Na fila':(s==='erro_ocr'?'Erro na leitura':(s==='erro_aplicar'?'Erro ao gravar':String(s||'')))))); }
+  function arrPend(j){ return j.status!=='aplicado'; }
+  function arrCand(c,jid,idx,org){ return '<tr style="border-bottom:1px solid '+Co.line+'"><td style="padding:7px 10px;color:#fff">'+esc(c.nome||'')+'<div style="font-size:11px;color:'+Co.mut+'">'+esc(c.cpf||'')+(c.consultor?(' &middot; '+esc(c.consultor)):'')+'</div></td><td style="padding:7px 10px">'+esc(c.tipoDefesa||'')+'<div style="font-size:11px;color:'+Co.mut+'">'+esc(c.orgao||'')+(c.uf?(' / '+esc(c.uf)):'')+(c.data?(' &middot; '+esc(c.data)):'')+'</div></td><td style="padding:7px 10px;color:'+Co.orangeL+'">'+esc(c.objeto||'(sem rastreio)')+'</td><td style="padding:7px 10px">'+esc(c.processos||'(sem processo)')+'</td><td style="padding:7px 10px;white-space:nowrap">'+(c.arOk?('<span style="color:'+Co.green+';font-size:11px;margin-right:6px">ja tem AR ok</span>'):'')+'<button onclick="__gwaArrVincular(&#39;'+jid+'&#39;,'+idx+',&#39;'+org+'&#39;)" style="background:'+Co.green+';color:#fff;border:none;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px"><i class="fas fa-link"></i> Vincular</button></td></tr>'; }
+  function arrTabela(linhas){ return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;color:'+Co.sub+';font-size:12px"><thead><tr style="text-align:left;color:'+Co.mut+';background:'+Co.bgA+'"><th style="padding:7px 10px">Cliente (defesa)</th><th style="padding:7px 10px">Defesa</th><th style="padding:7px 10px">Rastreio no sistema</th><th style="padding:7px 10px">Processo no sistema</th><th></th></tr></thead><tbody>'+linhas+'</tbody></table></div>'; }
+  function viewArRet(){
+    var st=_arrSt||{}, cfgAr=_arCfg||{}; var on=st.lastPing&&(Date.now()-st.lastPing<900000);
+    var estado=(cfgAr.ativo===false)?'PAUSADO':(on?String(st.estado||'ativo').toUpperCase().replace('_',' '):'OFFLINE');
+    if(estado==='PROCESSANDO'&&st.arquivoAtual) estado='PROCESSANDO \u00b7 '+String(st.arquivoAtual).slice(0,30);
+    var corE=(cfgAr.ativo===false)?Co.orangeL:((estado==='OFFLINE'||estado==='SEM SALDO')?Co.red:(estado.indexOf('PROCESSANDO')===0?Co.blue:Co.green));
+    var nA=_arr.filter(function(j){return j.status==='aplicado';}).length, nR=_arr.filter(function(j){return j.status==='revisar';}).length;
+    var nS=_arr.filter(function(j){return j.status==='sem_match';}).length, nE=_arr.filter(function(j){return j.status==='erro_ocr'||j.status==='erro_aplicar';}).length;
+    var pastas=(st.pastas||[]).map(function(p){ return '<span style="margin-right:12px;white-space:nowrap"><i class="fas '+(p.ok?'fa-circle-check':'fa-circle-xmark')+'" style="color:'+(p.ok?Co.green:Co.red)+'"></i> '+esc(p.rotulo||'')+' <span style="color:'+Co.mut+'">'+esc(p.caminho||'')+'</span></span>'; }).join('');
+    var chip=function(id,l,n,c){ var at=_arrFiltro===id; return '<button onclick="__gwaArrFiltro(&#39;'+id+'&#39;)" style="background:'+(at?Co.card2:'transparent')+';border:1px solid '+(at?c:Co.line)+';color:'+(at?c:Co.sub)+';border-radius:20px;padding:6px 13px;cursor:pointer;font-size:12px;font-weight:700">'+l+' ('+n+')</button>'; };
+    var topo='<div style="background:'+Co.card+';border:1px solid '+corE+';border-radius:16px;padding:16px 18px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px"><div style="flex:1;min-width:260px"><div style="font-size:11px;color:'+Co.mut+';text-transform:uppercase;letter-spacing:.7px">Robo do retorno de AR (AR assinado que volta dos Correios)</div><div style="font-size:22px;font-weight:900;color:'+corE+';margin-top:2px">'+esc(estado)+'</div><div style="font-size:11px;color:'+Co.mut+';margin-top:3px">'+(st.lastPingBR?('Ultimo sinal: '+esc(st.lastPingBR)+(st.versao?(' &middot; versao '+esc(st.versao)):'')):'Ainda nao reportou. Verifique se o robo esta rodando na maquina (janela do iniciar-robo-ar-retorno).')+'</div>'+(pastas?('<div style="font-size:11px;color:'+Co.sub+';margin-top:5px;line-height:1.7">'+pastas+'</div>'):'')+(st.arquivosNaPasta!=null?('<div style="font-size:11px;color:'+Co.mut+';margin-top:3px">Arquivos nas pastas: <b style="color:'+Co.sub+'">'+st.arquivosNaPasta+'</b> &middot; aguardando leitura: <b style="color:'+Co.sub+'">'+(st.aguardando||0)+'</b></div>'):'')+'</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="__gwaDocCorRecarregar()" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.sub+';border-radius:10px;padding:10px 14px;cursor:pointer"><i class="fas fa-rotate"></i> Atualizar</button><button onclick="__gwaArrReiniciar()" style="background:'+Co.card2+';border:1px solid '+Co.orangeD+';color:'+Co.orangeL+';border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer"><i class="fas fa-power-off"></i> Reiniciar robo do AR</button></div></div>'+
+      '<div style="font-size:11px;color:'+Co.mut+';margin-top:10px;padding-top:10px;border-top:1px solid '+Co.line+'"><i class="fas fa-circle-info"></i> Ele le o PDF do AR, confere o <b>rastreio</b> e o <b>numero do processo</b> com a defesa, anexa o PDF, marca <b>AR ok</b> e avisa o webhook. O botao Pausar/Ativar acima vale para os dois robos.</div></div>';
+    var chips='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+chip('pend','Pendentes',nR+nS+nE+_arr.filter(function(j){return j.status==='na_fila';}).length,Co.orangeL)+chip('ok','AR ok',nA,Co.green)+chip('todos','Todos',_arr.length,Co.blue)+'</div>';
+    var vis=_arr.filter(function(j){ return _arrFiltro==='todos'?true:(_arrFiltro==='ok'?(j.status==='aplicado'):arrPend(j)); });
+    var lista=vis.length?vis.map(function(j){ var aberto=_arrAberto===j.id; var c=arrCor(j.status); var e=j.extraido||{};
+      var cli=(j.status==='aplicado'&&(j.clientes||[]).length)?(' &rarr; <b style="color:'+Co.green+'">'+esc((j.clientes||[]).join(', '))+'</b>'):'';
+      var cab='<div onclick="__gwaArrAbrir(&#39;'+j.id+'&#39;)" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><div style="color:#fff;font-weight:700"><i class="fas fa-file-pdf" style="color:'+Co.orangeL+'"></i> '+esc(j.arquivo||'(sem nome)')+cli+'</div><div style="font-size:12px;color:'+Co.mut+';margin-top:3px">'+esc(j.mensagem||'')+'</div></div><div style="text-align:right"><span style="background:'+Co.card2+';border:1px solid '+c+';color:'+c+';border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;white-space:nowrap">'+esc(arrLbl(j.status))+'</span><div style="font-size:11px;color:'+Co.mut+';margin-top:4px">'+esc(j.pasta||'')+(e.objeto?(' &middot; '+esc(e.objeto)):'')+((e.processos||[]).length?(' &middot; # '+esc((e.processos||[]).join(', '))):'')+'</div></div></div>';
+      var det=''; if(aberto){
+        var dado=function(l,v){ return '<div style="background:'+Co.bgA+';border:1px solid '+Co.line+';border-radius:10px;padding:8px 12px;min-width:120px"><div style="font-size:10px;color:'+Co.mut+';text-transform:uppercase">'+l+'</div><div style="font-size:13px;color:#fff;font-weight:600">'+(v||'<span style="color:'+Co.mut+'">nao lido</span>')+'</div></div>'; };
+        var lido='<div style="font-size:12px;color:'+Co.mut+';font-weight:700;margin-bottom:6px"><i class="fas fa-eye"></i> O que o robo leu no AR</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+          dado('Rastreio',e.objeto?(esc(e.objeto)+(e.dvOk?'':' <span style="color:'+Co.red+';font-size:11px">(digito invalido)</span>')):'')+dado('Processo',esc((e.processos||[]).join(', ')))+dado('Condutor',esc(e.condutor||''))+dado('Destinatario',esc(e.destinatario||''))+dado('Recebido em',esc(e.dataRecebimento||''))+dado('Postagem',esc(e.dataPostagem||''))+'</div>';
+        var fila=[]; if(j.reprocessar) fila.push('refazer leitura'); if(j.reaplicar) fila.push('reaplicar no sistema'); if(j.reenviarWebhook) fila.push('reenviar webhook'); if((j.aprovarDefesaIds||[]).length) fila.push('vincular ao cliente');
+        var filaBox=fila.length?('<div style="margin-top:10px;font-size:12px;color:'+Co.orangeL+'"><i class="fas fa-hourglass-half"></i> Na fila do robo: '+esc(fila.join(', '))+'. Ele executa no proximo ciclo (ate 1 minuto) &mdash; clique em Atualizar.</div>'):'';
+        var erroBox=j.erroComando?('<div style="margin-top:10px;font-size:12px;color:'+Co.red+'"><i class="fas fa-triangle-exclamation"></i> O ultimo pedido falhou: '+esc(j.erroComando)+'</div>'):'';
+        var candBox='', buscaBox='';
+        if(j.status!=='aplicado'){
+          var cd=(j.candidatos||[]).map(function(c2,i){ return arrCand(c2,j.id,i,'c'); }).join('');
+          candBox=cd?('<div style="margin-top:14px"><div style="font-size:12px;color:'+Co.orangeL+';font-weight:700;margin-bottom:6px"><i class="fas fa-user-check"></i> Sugestoes do robo &mdash; confira e vincule</div>'+arrTabela(cd)+'</div>'):'';
+          var bs=(_arrBusca[j.id]||[]); var bl=bs.map(function(c2,i){ return arrCand(c2,j.id,i,'b'); }).join('');
+          buscaBox='<div style="margin-top:14px"><div style="font-size:12px;color:'+Co.mut+';font-weight:700;margin-bottom:6px"><i class="fas fa-magnifying-glass"></i> Procurar a defesa certa (nome, CPF, rastreio ou processo)</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="arrB_'+j.id+'" value="'+esc((_arrBusca['q_'+j.id])||e.condutor||'')+'" style="'+inpStyle()+';flex:1;min-width:220px" onkeydown="if(event.key===&#39;Enter&#39;)__gwaArrBuscar(&#39;'+j.id+'&#39;)"><button onclick="__gwaArrBuscar(&#39;'+j.id+'&#39;)" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.sub+';border-radius:10px;padding:9px 14px;cursor:pointer"><i class="fas fa-magnifying-glass"></i> Buscar</button></div>'+(_arrBusca[j.id]?(bl?('<div style="margin-top:8px">'+arrTabela(bl)+'</div>'):'<div style="font-size:12px;color:'+Co.mut+';margin-top:8px">Nenhuma defesa encontrada.</div>'):'')+'</div>'; }
+        var acoes='<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">';
+        if(j.status==='aplicado'){
+          if(j.anexoId) acoes+='<button onclick="__gwaArAbrir(&#39;'+esc(j.anexoId)+'&#39;)" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.orangeL+';border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px"><i class="fas fa-file-pdf"></i> Abrir PDF</button>';
+          acoes+='<button onclick="__gwaArrCmd(&#39;'+j.id+'&#39;,&#39;reaplicar&#39;)" style="background:linear-gradient(135deg,#3fae5a,#2b7a3f);border:none;color:#fff;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:12px;font-weight:700"><i class="fas fa-arrows-rotate"></i> Reaplicar no sistema</button>'+
+            '<button onclick="__gwaArrCmd(&#39;'+j.id+'&#39;,&#39;reenviarWebhook&#39;)" style="background:'+Co.card2+';border:1px solid '+Co.orangeD+';color:'+Co.orangeL+';border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px"><i class="fas fa-paper-plane"></i> Reenviar webhook</button>'; }
+        acoes+='<button onclick="__gwaArrCmd(&#39;'+j.id+'&#39;,&#39;reprocessar&#39;)" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.blue+';border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px"><i class="fas fa-rotate"></i> Refazer leitura</button>'+
+          (isMaster()?('<button onclick="__gwaArrExcluir(&#39;'+j.id+'&#39;)" style="background:'+Co.card2+';border:1px solid '+Co.line+';color:'+Co.red+';border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px"><i class="fas fa-trash"></i> Excluir este registro</button>'):'')+'</div>';
+        var info=(j.status==='aplicado')?('<div style="font-size:11px;color:'+Co.mut+';margin-top:8px">Webhook: '+esc(j.webhookStatus||'nao enviado')+(j.webhookReenviadoEm?(' &middot; reenviado em '+new Date(j.webhookReenviadoEm).toLocaleString('pt-BR')):'')+(j.reaplicadoEm?(' &middot; reaplicado em '+new Date(j.reaplicadoEm).toLocaleString('pt-BR')):'')+(j.anexoId?'':' &middot; <span style="color:'+Co.orangeL+'">sem PDF anexado</span>')+'</div>'):'';
+        det='<div style="margin-top:12px;padding-top:12px;border-top:1px solid '+Co.line+'">'+lido+filaBox+erroBox+candBox+buscaBox+acoes+info+'</div>'; }
+      return '<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-left:4px solid '+c+';border-radius:14px;padding:14px 16px;margin-bottom:10px">'+cab+det+'</div>'; }).join('')
+      :('<div style="background:'+Co.card+';border:1px solid '+Co.line+';border-radius:14px;padding:20px;text-align:center;color:'+Co.mut+';margin-bottom:10px">'+(_arr.length?'Nada nesta lista.':'Nenhum AR processado ainda.')+'</div>');
+    return '<div style="margin-bottom:22px"><div style="color:#fff;font-weight:800;font-size:15px;margin:4px 0 10px"><i class="fas fa-envelope-circle-check" style="color:'+Co.orange+'"></i> Retorno de AR</div>'+topo+chips+lista+'</div><div style="color:#fff;font-weight:800;font-size:15px;margin:4px 0 10px"><i class="fas fa-truck-fast" style="color:'+Co.orange+'"></i> Comprovantes de postagem</div>'; }
+  async function arrSalvar(j){ j.atualizadoEm=Date.now();
+    try{ var r=await fetch(base()+'/api/doc_ar_retorno/'+encodeURIComponent(j.id),{method:'PUT',headers:H(),body:JSON.stringify(j)}); return r.ok; }catch(e){ return false; } }
+  window.__gwaArrAbrir=function(id){ _arrAberto=(_arrAberto===id)?'':id; render(); };
+  window.__gwaArrFiltro=function(f){ _arrFiltro=f; _arrAberto=''; render(); };
+  window.__gwaArrCmd=async function(id,cmd){ if(!ehAdminDoc()) return; var j=_arr.filter(function(x){return x.id===id;})[0]; if(!j) return;
+    var txt={reprocessar:'Refazer a leitura de '+(j.arquivo||'')+'?\n\nO robo le o PDF de novo no proximo ciclo (gasta uma leitura). O que ja foi gravado continua como esta.',
+      reaplicar:'Reaplicar no sistema o AR de '+(j.arquivo||'')+'?\n\nO robo grava de novo o AR ok e o PDF no cliente. Nao envia webhook.',
+      reenviarWebhook:'Reenviar ao webhook o AR de '+(j.arquivo||'')+' (dados do cliente + PDF)?'}[cmd];
+    if(!txt||!confirm(txt)) return; j[cmd]=true;
+    var ok=await arrSalvar(j); if(ok){ alert('Pedido enviado. O robo executa no proximo ciclo (ate 1 minuto).'); render(); } else { j[cmd]=false; alert('Falha ao enviar o pedido.'); } };
+  window.__gwaArrVincular=async function(id,idx,org){ if(!ehAdminDoc()) return; var j=_arr.filter(function(x){return x.id===id;})[0]; if(!j) return;
+    var c=((org==='b')?(_arrBusca[id]||[]):(j.candidatos||[]))[idx]; if(!c||!c.defesaId) return;
+    if(!confirm('Vincular o AR '+(j.arquivo||'')+' a:\n\n'+(c.nome||'')+'\n'+(c.tipoDefesa||'')+(c.processos?('\nProcesso: '+c.processos):'')+'\n\nO robo anexa o PDF, marca AR ok e envia o webhook.')) return;
+    j.aprovarDefesaIds=[c.defesaId]; j.aprovarPor=loginU(curU());
+    var ok=await arrSalvar(j); if(ok){ alert('Vinculo enviado. O robo aplica no proximo ciclo (ate 1 minuto).'); render(); } else { j.aprovarDefesaIds=[]; alert('Falha ao enviar.'); } };
+  window.__gwaArrBuscar=async function(id){ var inp=document.getElementById('arrB_'+id); var q=inp?String(inp.value||'').trim():''; _arrBusca['q_'+id]=q;
+    if(q.length<3){ alert('Digite pelo menos 3 letras ou numeros.'); return; }
+    try{ await loadRegs('defesa'); }catch(e){}
+    var qn=norm(q), qd=q.replace(/\D+/g,''), qa=q.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    _arrBusca[id]=regsBrutos('defesa').filter(function(r){
+      if(qn && norm(r.nome).indexOf(qn)>=0) return true;
+      if(qd.length>=5 && String(r.cpf||'').replace(/\D+/g,'').indexOf(qd)>=0) return true;
+      if(qa.length>=5 && String(r.objeto||'').toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(qa)>=0) return true;
+      if(qa.length>=4 && String(r.protocolosTxt||r.protocolo||'').toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(qa)>=0) return true;
+      return false; }).slice(0,12).map(function(r){ return {defesaId:r.id,nome:r.nome,cpf:r.cpf,consultor:r.consultorNome||r.consultor,tipoDefesa:r.tipoDefesa,orgao:r.orgao||r.municipio,uf:r.uf,data:r.data,objeto:r.objeto||'',processos:r.protocolosTxt||r.protocolo||'',arOk:!!r.arOk}; });
+    render(); };
+  window.__gwaArrReiniciar=async function(){ if(!ehAdminDoc()) return;
+    if(!confirm('Reiniciar o robo do retorno de AR?\n\nEle fecha e sobe de novo sozinho em cerca de 1 minuto. So funciona se a janela do robo estiver aberta na maquina.')) return;
+    _arCfg=_arCfg||{id:'config'}; _arCfg.reiniciarRetornoEm=Date.now(); _arCfg.atualizadoEm=Date.now();
+    var ok=await salvarAr(); alert(ok?'Pedido enviado. Clique em Atualizar daqui a 1 minuto e confira o "Ultimo sinal".':'Falha ao enviar o pedido.'); };
+  window.__gwaArrExcluir=async function(id){ if(!isMaster()) return; if(!confirm('Excluir este registro do painel?\n\nNao apaga o AR ok do cliente nem o PDF. O robo nao le o arquivo de novo.')) return;
+    try{ var r=await fetch(base()+'/api/doc_ar_retorno/'+encodeURIComponent(id),{method:'DELETE',headers:H()}); if(r.ok){ _arr=_arr.filter(function(x){return x.id!==id;}); render(); } else alert('Falha ao excluir.'); }catch(e){ alert('Erro: '+(e&&e.message||e)); } };
 
   /* ================= CASHBACK (elogios) ================= */
   var FAIXAS_PADRAO=[{de:0,ate:15,valor:0},{de:16,ate:31,valor:5},{de:32,ate:50,valor:6},{de:51,ate:200,valor:7}];
@@ -14762,7 +14848,8 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       if(t==='defesa'){ if(r.orgao||r.municipio) det.push('<i class="fas fa-building-columns"></i> '+esc(r.orgao||r.municipio)+(r.uf?(' / '+esc(r.uf)):''));
         if(r.tipoEnvio) det.push('<i class="fas fa-paper-plane"></i> '+esc(r.tipoEnvio));
         if(r.protocolosTxt||r.protocolo) det.push('<i class="fas fa-hashtag"></i> '+esc(r.protocolosTxt||r.protocolo));
-        if(String(r.objeto||'').trim()) det.push('<a href="https://rastreamento.correios.com.br/app/index.php?objetos='+encodeURIComponent(String(r.objeto).trim())+'" target="_blank" rel="noopener" style="color:'+Co.orangeL+';text-decoration:none"><i class="fas fa-truck-fast"></i> '+esc(r.objeto)+'</a>'); }
+        if(String(r.objeto||'').trim()) det.push('<a href="https://rastreamento.correios.com.br/app/index.php?objetos='+encodeURIComponent(String(r.objeto).trim())+'" target="_blank" rel="noopener" style="color:'+Co.orangeL+';text-decoration:none"><i class="fas fa-truck-fast"></i> '+esc(r.objeto)+'</a>');
+        if(r.arOk||String(r.arStatus||'').trim()) det.push('<span style="color:'+Co.green+';font-weight:700"><i class="fas fa-circle-check"></i> AR ok</span>'); }
       if(t==='doc'){ if(r.docsOkPasta) det.push('<i class="fas fa-folder"></i> '+esc(r.docsOkPasta));
         if(r.municipioCnh) det.push('<i class="fas fa-location-dot"></i> '+esc(r.municipioCnh));
         if(r.dataContrato) det.push('contrato '+esc(r.dataContrato)); }
@@ -14771,6 +14858,17 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       var cores={defesa:Co.green,doc:Co.blue,elogio:Co.orangeL};
       return {ts:(it.d?it.d.getTime():it.ts)||0, html:'<div style="display:flex;gap:12px;margin-bottom:12px"><div style="width:10px;display:flex;flex-direction:column;align-items:center"><div style="width:10px;height:10px;border-radius:50%;background:'+cores[t]+';margin-top:5px"></div><div style="flex:1;width:2px;background:'+Co.line+'"></div></div><div style="flex:1;background:'+Co.bgA+';border:1px solid '+Co.line+';border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="color:#fff;font-size:13px">'+esc(titulo)+'</b><span style="font-size:11px;color:'+Co.mut+'">'+(it.d?it.d.toLocaleDateString('pt-BR'):'sem data')+'</span></div><div style="font-size:12px;color:'+Co.sub+';margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">'+det.join('')+'</div><div style="font-size:11px;color:'+Co.mut+';margin-top:6px">'+esc(consultorDe(r))+(podeEditar(r)?(' &middot; <a onclick="__gwaCliEditar(&#39;'+t+'&#39;,&#39;'+r.id+'&#39;)" style="color:'+Co.orange+';cursor:pointer">editar</a>'):'')+'</div></div></div>'}; });
     logsDoCliente(ch).forEach(function(l){ eventos.push({ts:l.ts||0, html:'<div style="display:flex;gap:12px;margin-bottom:12px"><div style="width:10px;display:flex;flex-direction:column;align-items:center"><div style="width:10px;height:10px;border-radius:50%;background:'+Co.mut+';margin-top:5px"></div><div style="flex:1;width:2px;background:'+Co.line+'"></div></div><div style="flex:1;background:'+Co.bgA+';border:1px dashed '+Co.line+';border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="color:'+Co.orangeL+';font-size:13px"><i class="fas fa-message"></i> Anotacao</b><span style="font-size:11px;color:'+Co.mut+'">'+(l.ts?new Date(l.ts).toLocaleString('pt-BR'):'')+'</span></div><div style="font-size:13px;color:'+Co.sub+';margin-top:6px;white-space:pre-wrap">'+esc(l.texto||'')+'</div><div style="font-size:11px;color:'+Co.mut+';margin-top:6px">por '+esc(l.autorNome||l.autor||'')+(isMaster()?(' &middot; <a onclick="__gwaCliExcluirNota(&#39;'+l.id+'&#39;)" style="color:'+Co.red+';cursor:pointer">excluir</a>'):'')+'</div></div></div>'}); });
+    /* AR ok (retorno do AR dos Correios, gravado pelo robo gwa_ar_retorno) */
+    (c.itens||[]).forEach(function(it){ var r=it.reg; if(it.tipo!=='defesa'||!(r.arOk||String(r.arStatus||'').trim())) return;
+      var dm=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(r.arDataRecebimento||'').trim());
+      var tsAr=dm?new Date(+dm[3],+dm[2]-1,+dm[1],12).getTime():(r.arEm||0);
+      var dAr=[];
+      if(String(r.objeto||'').trim()) dAr.push('<span><i class="fas fa-truck-fast"></i> '+esc(r.objeto)+'</span>');
+      if(r.arProcesso||r.protocolosTxt) dAr.push('<span><i class="fas fa-hashtag"></i> '+esc(r.arProcesso||r.protocolosTxt)+'</span>');
+      if(r.arDataRecebimento) dAr.push('<span>recebido em '+esc(r.arDataRecebimento)+'</span>');
+      if(r.arAnexoId) dAr.push('<a onclick="__gwaArAbrir(&#39;'+esc(r.arAnexoId)+'&#39;)" style="color:'+Co.orangeL+';cursor:pointer;font-weight:700"><i class="fas fa-file-pdf"></i> Abrir PDF do AR</a>');
+      else if(r.arArquivo) dAr.push('<span><i class="fas fa-file-pdf"></i> '+esc(r.arArquivo)+' (sem anexo)</span>');
+      eventos.push({ts:tsAr, html:'<div style="display:flex;gap:12px;margin-bottom:12px"><div style="width:10px;display:flex;flex-direction:column;align-items:center"><div style="width:10px;height:10px;border-radius:50%;background:'+Co.green+';margin-top:5px"></div><div style="flex:1;width:2px;background:'+Co.line+'"></div></div><div style="flex:1;background:'+Co.bgA+';border:1px solid '+Co.green+';border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="color:'+Co.green+';font-size:13px"><i class="fas fa-envelope-circle-check"></i> AR ok — '+esc(tiposDoRegistro(r).join(' + ')||'Defesa')+'</b><span style="font-size:11px;color:'+Co.mut+'">'+esc(r.arDataRecebimento||(r.arEm?new Date(r.arEm).toLocaleDateString('pt-BR'):''))+'</span></div><div style="font-size:12px;color:'+Co.sub+';margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">'+dAr.join('')+'</div><div style="font-size:11px;color:'+Co.mut+';margin-top:6px">Aviso de Recebimento devolvido pelos Correios'+(r.arEm?(' &middot; registrado em '+new Date(r.arEm).toLocaleString('pt-BR')):'')+'</div></div></div>'}); });
     eventos.sort(function(a,b){ return (b.ts||0)-(a.ts||0); });
     var nota=bloco('Registrar no historico','Fica gravado com seu nome e a data','<textarea id="cliNota" placeholder="Ex.: cliente ligou pedindo atualizacao do processo..." style="width:100%;box-sizing:border-box;min-height:64px;padding:10px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.bgA+';color:#fff;resize:vertical"></textarea><div style="margin-top:10px"><button onclick="__gwaCliNota()" style="background:'+Co.gradO+';color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer"><i class="fas fa-plus"></i> Adicionar</button></div>','fa-pen-to-square');
     var outrosL=(c.outros||[]).slice().sort(function(a,b){ return ((b.d?b.d.getTime():b.ts)||0)-((a.d?a.d.getTime():a.ts)||0); });
@@ -26761,5 +26859,24 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
 })();
 
 </script>
+<script>/* ===== INTRANET GWA :: AR OK (abrir PDF do AR) ===== */
+(function(){ if(window.__gwaArOk) return; window.__gwaArOk=true;
+  window.__gwaArAbrir=async function(id){
+    if(!id){ alert('Este AR nao tem PDF anexado.'); return; }
+    var w=null; try{ w=window.open('about:blank','_blank'); }catch(e){}
+    try{
+      var b=(typeof API_URL!=='undefined')?String(API_URL).replace(/\/+$/,''):'';
+      var r=await fetch(b+'/api/doc_ar_anexos/'+encodeURIComponent(id),{headers:{'Content-Type':'application/json','X-MC-Token':(typeof API_TOKEN!=='undefined'?API_TOKEN:'')}});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      var j=await r.json(); var a=(j&&j.data)||j; if(Array.isArray(a)) a=a[0];
+      if(!a||!a.dataB64) throw new Error('anexo nao encontrado');
+      var bin=atob(a.dataB64), n=bin.length, u=new Uint8Array(n); for(var i=0;i<n;i++) u[i]=bin.charCodeAt(i);
+      var url=URL.createObjectURL(new Blob([u],{type:a.mime||'application/pdf'}));
+      if(w){ w.location.href=url; }
+      else { var l=document.createElement('a'); l.href=url; l.download=a.nome||'AR.pdf'; document.body.appendChild(l); l.click(); l.remove(); }
+      setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} },300000);
+    }catch(e){ if(w){ try{ w.close(); }catch(_){} } alert('Nao consegui abrir o PDF do AR: '+(e&&e.message||e)); }
+  };
+})();</script>
 </body>
 </html>
