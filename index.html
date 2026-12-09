@@ -12184,6 +12184,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
         : {txt:'Em andamento',cor:Co.orangeL,pend:true}; }
     /* defesa */
     var env=String(r.tipoEnvio||'').toUpperCase(), obj=String(r.objeto||'').trim();
+    if(r.arOk||String(r.arStatus||'').trim()) return {txt:'AR ok',cor:Co.green,pend:false};
     if(obj) return {txt:'Rastreado',cor:Co.green,pend:false};
     if(env==='ONLINE') return {txt:'Enviado online',cor:Co.blue,pend:false};
     if(env==='CORREIOS') return {txt:'Aguardando rastreio',cor:Co.orangeL,pend:true};
@@ -12192,14 +12193,14 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
   function opcoesStatus(t){
     if(t==='elogio') return [['pend','Pendentes (tudo que falta)'],['semdata','Aguardando data do elogio'],['verif','Em verificacao'],['ok','Verificado'],['rec','Recusado']];
     if(t==='doc')    return [['pend','Pendentes (em andamento)'],['ok','Concluido']];
-    return [['pend','Pendentes (aguardando rastreio)'],['ok','Rastreado'],['online','Enviado online'],['semenv','Sem tipo de envio']]; }
+    return [['pend','Pendentes (aguardando rastreio)'],['ok','Rastreado'],['ar','AR ok (retorno recebido)'],['online','Enviado online'],['semenv','Sem tipo de envio']]; }
   function casaStatus(t,r){ if(!_fStatus) return true; var s=situacao(t,r);
     if(_fStatus==='pend') return s.pend;
     if(t==='elogio'){ if(_fStatus==='semdata') return s.txt.indexOf('Aguardando')===0;
       if(_fStatus==='verif') return s.txt==='Em verificacao'; if(_fStatus==='ok') return s.txt==='Verificado';
       if(_fStatus==='rec') return s.txt==='Recusado'; }
     if(t==='doc'){ if(_fStatus==='ok') return s.txt==='Concluido'; }
-    if(t==='defesa'){ if(_fStatus==='ok') return s.txt==='Rastreado'; if(_fStatus==='online') return s.txt==='Enviado online';
+    if(t==='defesa'){ if(_fStatus==='ok') return s.txt==='Rastreado'||s.txt==='AR ok'; if(_fStatus==='ar') return s.txt==='AR ok'; if(_fStatus==='online') return s.txt==='Enviado online';
       if(_fStatus==='semenv') return s.txt==='Sem tipo de envio'; }
     return true; }
 
@@ -12227,6 +12228,9 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
     if(!casaStatus(_tipo,v)) return false;
     if(_tipo==='defesa' && _fEnvio && String(v.tipoEnvio||'')!==_fEnvio) return false;
     if(_tipo==='defesa' && _fObj){ var temObj=!!String(v.objeto||'').trim();
+      var temAr=!!(v.arOk||String(v.arStatus||'').trim());
+      if(_fObj==='ar' && !temAr) return false;
+      if(_fObj==='semar' && (!temObj || temAr)) return false;
       if(_fObj==='com' && !temObj) return false;
       if(_fObj==='sem' && temObj) return false;
       if(_fObj==='novos'){ if(!temObj) return false; var qd=Number(v.objetoEm||0); if(!qd||(Date.now()-qd)>7*864e5) return false; } }
@@ -12278,7 +12282,7 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
       opcoesStatus(_tipo).map(function(o){ return '<option value="'+o[0]+'"'+(_fStatus===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>';
     var filtros=faixaPendencias()+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">'+perSel+stSel+'<input value="'+esc(_busca)+'" oninput="__gwaDocBusca(this.value)" placeholder="Buscar nome, CPF, protocolo, tipo de defesa..." style="padding:9px 12px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff;min-width:220px">'+
       (_tipo==='defesa'?('<select onchange="__gwaDocFiltro(&#39;env&#39;,this.value)" style="padding:9px 12px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff"><option value="">Todos os envios</option><option value="CORREIOS"'+(_fEnvio==='CORREIOS'?' selected':'')+'>Correios</option><option value="ONLINE"'+(_fEnvio==='ONLINE'?' selected':'')+'>Online</option></select>'+
-       '<select onchange="__gwaDocFiltro(&#39;obj&#39;,this.value)" style="padding:9px 12px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff"><option value="">Rastreio: todos</option><option value="novos"'+(_fObj==='novos'?' selected':'')+'>Objetos novos (7 dias)</option><option value="com"'+(_fObj==='com'?' selected':'')+'>Com rastreio</option><option value="sem"'+(_fObj==='sem'?' selected':'')+'>Sem rastreio</option></select>'):'')+
+       '<select onchange="__gwaDocFiltro(&#39;obj&#39;,this.value)" style="padding:9px 12px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff"><option value="">Rastreio: todos</option><option value="novos"'+(_fObj==='novos'?' selected':'')+'>Objetos novos (7 dias)</option><option value="com"'+(_fObj==='com'?' selected':'')+'>Com rastreio</option><option value="sem"'+(_fObj==='sem'?' selected':'')+'>Sem rastreio</option><option value="ar"'+(_fObj==='ar'?' selected':'')+'>AR ok (retorno recebido)</option><option value="semar"'+(_fObj==='semar'?' selected':'')+'>Com rastreio, sem AR</option></select>'):'')+
       (podeFiltrarCons?('<select onchange="__gwaDocFiltro(&#39;cons&#39;,this.value)" style="padding:9px 12px;border-radius:10px;border:1px solid '+Co.line+';background:'+Co.card2+';color:#fff"><option value="">Todos os consultores</option>'+consList.map(function(n){return '<option value="'+esc(n)+'"'+(norm(_fCons)===norm(n)?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select>'):'')+
       '<label style="display:inline-flex;align-items:center;gap:7px;background:'+Co.card2+';border:1px solid '+(_agrupar?Co.orangeD:Co.line)+';border-radius:10px;padding:8px 13px;font-size:12px;color:'+Co.sub+';cursor:pointer" title="Mostra uma linha por cliente. Na defesa, o mesmo cliente em outro orgao vira outra linha."><input type="checkbox" onchange="__gwaDocAgrupar(this.checked)"'+(_agrupar?' checked':'')+' style="width:15px;height:15px;accent-color:'+Co.orange+';cursor:pointer"> 1 linha por cliente</label>'+
       '<span style="margin-left:auto;font-size:12px;color:'+Co.mut+'">'+(_agrupar
@@ -12307,6 +12311,9 @@ seedTreinamentosLegado = cleanupLegacySeedTreinamentos;
         if(_tipo!=='elogio'&&tt.elogio) selos.push('<span style="background:rgba(240,148,58,.18);color:'+Co.orangeL+';border-radius:20px;padding:2px 8px;font-size:10px">'+tt.elogio+' elo</span>');
         if(selos.length) tds=tds.replace('</td>', '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">'+selos.join('')+'</div></td>');
       }
+      if(_tipo==='defesa'){ var _ars=(_agrupar?G.itens:[v]).filter(function(x){ return x&&(x.arOk||String(x.arStatus||'').trim()); });
+        if(_ars.length){ var _aid=String((_ars.filter(function(x){ return x.arAnexoId; })[0]||{}).arAnexoId||'');
+          tds=tds.replace('</td>','<div style="margin-top:4px"><span '+(_aid?('onclick="event.stopPropagation();__gwaArAbrir(&#39;'+esc(_aid)+'&#39;)" title="Abrir o PDF do AR" '):'')+'style="background:rgba(63,174,90,.18);border:1px solid '+Co.green+';color:'+Co.green+';border-radius:20px;padding:2px 9px;font-size:10px;font-weight:800;white-space:nowrap'+(_aid?';cursor:pointer':'')+'"><i class="fas fa-envelope-circle-check"></i> AR ok'+(_ars.length>1?(' ('+_ars.length+')'):'')+(_ars[0].arDataRecebimento?(' &middot; '+esc(_ars[0].arDataRecebimento)):'')+'</span></div></td>'); } }
       (function(){ var _sel=_agrupar?G.itens.map(seloOrigem).filter(function(x,i,a){ return x&&a.indexOf(x)===i; }).join(' '):seloOrigem(v);
         if(_sel) tds=tds.replace('</td>','<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">'+_sel+'</div></td>'); })();
       var sit=situacao(_tipo,v);
